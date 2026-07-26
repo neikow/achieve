@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { NODE_ICON_KEYS } from "@/app/tree/nodeIcons";
 
 const createSchema = z.object({
   id: z.string().min(1).max(64).optional(),
@@ -9,7 +10,11 @@ const createSchema = z.object({
   notes: z.string().max(50000).optional().default(""),
   category: z.string().max(100).optional().default(""),
   dueDate: z.string().datetime().nullish(),
-  icon: z.string().max(50).optional().default(""),
+  icon: z
+    .string()
+    .refine((v) => v === "" || NODE_ICON_KEYS.includes(v), "Invalid icon")
+    .optional()
+    .default(""),
   posX: z.number().optional().default(0),
   posY: z.number().optional().default(0),
 });

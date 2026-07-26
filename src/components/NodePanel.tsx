@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import TextField from "@/components/ui/TextField";
 import Combobox from "@/components/ui/Combobox";
+import IconPicker from "@/components/ui/IconPicker";
 import RichTextEditor from "@/components/ui/RichTextEditor";
 
 type Props = {
@@ -96,13 +97,7 @@ export default function NodePanel({
       <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} wrapperClassName="mb-3" />
 
       <div className="mb-3 flex gap-2">
-        <TextField
-          label="Icon"
-          value={icon}
-          onChange={(e) => setIcon(e.target.value)}
-          placeholder="🎯"
-          wrapperClassName="flex-1"
-        />
+        <IconPicker label="Icon" value={icon} onChange={setIcon} wrapperClassName="w-20" />
         <Combobox
           label="Category"
           value={category}

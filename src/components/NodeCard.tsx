@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Handle, Position } from "@xyflow/react";
 import { Plus, Check } from "lucide-react";
 import type { NodeStatus } from "@/app/tree/types";
 import { categoryColor } from "@/app/tree/categoryColor";
+import { getNodeIcon } from "@/app/tree/nodeIcons";
 import IconButton from "@/components/ui/IconButton";
 
 export type NodeCardData = {
@@ -39,6 +40,7 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
   const editableRef = useRef<HTMLDivElement>(null);
   const completed = data.status === "completed";
   const locked = data.status === "locked";
+  const SelectedIcon = useMemo(() => (data.icon ? getNodeIcon(data.icon) : undefined), [data.icon]);
 
   useEffect(() => {
     if (completed && !wasCompleted.current) {
@@ -100,7 +102,10 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
         <Handle type="target" position={Position.Top} className="!border-border-strong !bg-surface-overlay" />
 
         <div className="flex items-start gap-2">
-          {data.icon && <span className="shrink-0 text-base leading-none">{data.icon}</span>}
+          {/* eslint-disable-next-line react-hooks/static-components -- SelectedIcon is one of a
+              fixed set of stateless lucide icon components looked up by key; swapping which one
+              renders when data.icon changes has no state to lose. */}
+          {SelectedIcon && <SelectedIcon size={15} className="shrink-0" />}
 
           {editingTitle ? (
             <div

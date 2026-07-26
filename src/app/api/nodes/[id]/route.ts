@@ -3,13 +3,14 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { areAllPrerequisitesComplete } from "@/lib/graph";
+import { NODE_ICON_KEYS } from "@/app/tree/nodeIcons";
 
 const updateSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   notes: z.string().max(50000).optional(),
   category: z.string().max(100).optional(),
   dueDate: z.string().datetime().nullish(),
-  icon: z.string().max(50).optional(),
+  icon: z.string().refine((v) => v === "" || NODE_ICON_KEYS.includes(v), "Invalid icon").optional(),
   posX: z.number().optional(),
   posY: z.number().optional(),
   completed: z.boolean().optional(),

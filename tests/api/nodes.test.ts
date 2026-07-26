@@ -61,6 +61,17 @@ describe("GET/POST /api/nodes", () => {
     expect(res.status).toBe(400);
   });
 
+  it("rejects an icon key outside the curated set, accepts one from it", async () => {
+    asSession(userId, "a@b.com");
+    const rejected = await createNode(jsonReq("/api/nodes", "POST", { title: "Bad icon", icon: "🎯" }));
+    expect(rejected.status).toBe(400);
+
+    const accepted = await createNode(jsonReq("/api/nodes", "POST", { title: "Good icon", icon: "rocket" }));
+    expect(accepted.status).toBe(201);
+    const body = await accepted.json();
+    expect(body.node.icon).toBe("rocket");
+  });
+
   it("honors a client-supplied id for optimistic UI", async () => {
     asSession(userId, "a@b.com");
     const clientId = `client-${crypto.randomUUID()}`;
@@ -179,6 +190,17 @@ describe("PATCH/DELETE /api/nodes/[id]", () => {
     const { node } = await created.json();
 
     const res = await patchNode(jsonReq(`/api/nodes/${node.id}`, "PATCH", { dueDate: "not-a-date" }), {
+      params: Promise.resolve({ id: node.id }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("rejects a PATCH with an icon key outside the curated set", async () => {
+    asSession(userId, "a@b.com");
+    const created = await createNode(jsonReq("/api/nodes", "POST", { title: "Icon target" }));
+    const { node } = await created.json();
+
+    const res = await patchNode(jsonReq(`/api/nodes/${node.id}`, "PATCH", { icon: "not-a-real-icon" }), {
       params: Promise.resolve({ id: node.id }),
     });
     expect(res.status).toBe(400);
