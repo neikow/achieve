@@ -84,6 +84,12 @@ describe("GET/POST /api/nodes", () => {
     expect(stored?.title).toBe("Client id node");
   });
 
+  it("404s creating a node with a tabId that doesn't belong to the caller", async () => {
+    asSession(userId, "a@b.com");
+    const res = await createNode(jsonReq("/api/nodes", "POST", { title: "Bad tab", tabId: "nonexistent-tab" }));
+    expect(res.status).toBe(404);
+  });
+
   it("401s creating a node with no session", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     const res = await createNode(jsonReq("/api/nodes", "POST", { title: "Nope" }));

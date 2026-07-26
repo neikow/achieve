@@ -43,3 +43,22 @@ export async function areAllPrerequisitesComplete(nodeId: string): Promise<boole
   });
   return prereqs.every((p) => p.prerequisite.completedAt !== null);
 }
+
+/**
+ * Recompute a tab's nested-node completion from its members: complete iff
+ * every member is complete. No-op if the tab currently has zero members —
+ * an empty tab's completion is left as-is rather than vacuously flipping.
+ */
+export async function recomputeTabCompletion(tabId: string): Promise<void> {
+  const tab = await db.tab.findUnique({ where: { id: tabId }, select: { nestedNodeId: true } });
+  if (!tab) return;
+
+  const members = await db.node.findMany({ where: { memberOfTabId: tabId }, select: { completedAt: true } });
+  if (members.length === 0) return;
+
+  const allComplete = members.every((m) => m.completedAt !== null);
+  await db.node.update({
+    where: { id: tab.nestedNodeId },
+    data: { completedAt: allComplete ? new Date() : null },
+  });
+}

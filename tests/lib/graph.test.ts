@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { db } from "@/lib/db";
-import { wouldCreateCycle, areAllPrerequisitesComplete } from "@/lib/graph";
+import { wouldCreateCycle, areAllPrerequisitesComplete, recomputeTabCompletion } from "@/lib/graph";
 
 function uniqueEmail(tag: string) {
   return `graph-${tag}-${Date.now()}-${Math.random().toString(36).slice(2)}@test.dev`;
@@ -114,5 +114,28 @@ describe("areAllPrerequisitesComplete", () => {
 
     await db.node.update({ where: { id: p2.id }, data: { completedAt: new Date() } });
     await expect(areAllPrerequisitesComplete(dependent.id)).resolves.toBe(true);
+  });
+});
+
+describe("recomputeTabCompletion", () => {
+  let userId: string;
+
+  beforeAll(async () => {
+    const user = await makeUser("tabcomp");
+    userId = user.id;
+  });
+
+  it("is a no-op for a tab id that doesn't exist", async () => {
+    await expect(recomputeTabCompletion("nonexistent-tab-id")).resolves.toBeUndefined();
+  });
+
+  it("leaves completedAt untouched when the tab has zero members", async () => {
+    const nestedNode = await makeNode(userId, "EmptyTabNested");
+    const tab = await db.tab.create({ data: { userId, name: "Empty", nestedNodeId: nestedNode.id } });
+
+    await recomputeTabCompletion(tab.id);
+
+    const after = await db.node.findUnique({ where: { id: nestedNode.id } });
+    expect(after?.completedAt).toBeNull();
   });
 });

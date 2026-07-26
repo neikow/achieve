@@ -17,19 +17,51 @@ const createSchema = z.object({
     .default(""),
   posX: z.number().optional().default(0),
   posY: z.number().optional().default(0),
+  tabId: z.string().min(1).max(64).optional(),
 });
 
 export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const [nodes, edges] = await Promise.all([
-    db.node.findMany({ where: { userId: session.userId }, orderBy: { createdAt: "asc" } }),
+  const [nodes, rawEdges, tabs] = await Promise.all([
+    db.node.findMany({
+      where: { userId: session.userId, memberOfTabId: null },
+      orderBy: { createdAt: "asc" },
+    }),
     db.prerequisite.findMany({
       where: { node: { userId: session.userId } },
-      select: { id: true, nodeId: true, prerequisiteId: true },
+      select: {
+        id: true,
+        nodeId: true,
+        prerequisiteId: true,
+        node: { select: { memberOfTabId: true } },
+        prerequisite: { select: { memberOfTabId: true } },
+      },
     }),
+    db.tab.findMany({ where: { userId: session.userId }, select: { id: true, nestedNodeId: true } }),
   ]);
+
+  // Main-graph edges are derived: internal-to-a-tab edges are hidden (only
+  // shown inside that tab's own view), and any edge crossing a tab boundary
+  // is shown as connecting to/from the tab's nested-node placeholder instead
+  // of the real member — the real Prerequisite rows are never rewritten.
+  const nestedNodeByTabId = new Map(tabs.map((t) => [t.id, t.nestedNodeId]));
+  const seen = new Set<string>();
+  const edges: { id: string; nodeId: string; prerequisiteId: string }[] = [];
+
+  for (const edge of rawEdges) {
+    const nodeTabId = edge.node.memberOfTabId;
+    const prerequisiteTabId = edge.prerequisite.memberOfTabId;
+    if (nodeTabId && nodeTabId === prerequisiteTabId) continue;
+
+    const nodeId = nodeTabId ? nestedNodeByTabId.get(nodeTabId)! : edge.nodeId;
+    const prerequisiteId = prerequisiteTabId ? nestedNodeByTabId.get(prerequisiteTabId)! : edge.prerequisiteId;
+    const key = `${nodeId}:${prerequisiteId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    edges.push({ id: edge.id, nodeId, prerequisiteId });
+  }
 
   return NextResponse.json({ nodes, edges });
 }
@@ -42,7 +74,14 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { dueDate, id, ...rest } = parsed.data;
+  const { dueDate, id, tabId, ...rest } = parsed.data;
+
+  if (tabId) {
+    const tab = await db.tab.findUnique({ where: { id: tabId } });
+    if (!tab || tab.userId !== session.userId) {
+      return NextResponse.json({ error: "Tab not found" }, { status: 404 });
+    }
+  }
 
   const node = await db.node.create({
     data: {
@@ -50,6 +89,7 @@ export async function POST(req: NextRequest) {
       ...(id ? { id } : {}),
       userId: session.userId,
       dueDate: dueDate ? new Date(dueDate) : null,
+      ...(tabId ? { memberOfTabId: tabId } : {}),
     },
   });
 

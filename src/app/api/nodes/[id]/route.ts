@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { areAllPrerequisitesComplete } from "@/lib/graph";
+import { areAllPrerequisitesComplete, recomputeTabCompletion } from "@/lib/graph";
 import { NODE_ICON_KEYS } from "@/app/tree/nodeIcons";
 
 const updateSchema = z.object({
@@ -53,6 +53,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     },
   });
 
+  if (completed !== undefined && existing.memberOfTabId) {
+    await recomputeTabCompletion(existing.memberOfTabId);
+  }
+
   return NextResponse.json({ node });
 }
 
@@ -65,5 +69,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   await db.node.delete({ where: { id } });
+
+  if (existing.memberOfTabId) {
+    await recomputeTabCompletion(existing.memberOfTabId);
+  }
+
   return NextResponse.json({ ok: true });
 }

@@ -30,7 +30,9 @@ export function isSelectionGroupable(selectedIds: string[], edges: GraphEdge[]):
     const current = stack.pop()!;
     if (visited.has(current)) continue;
     visited.add(current);
-    for (const neighbor of adjacency.get(current) ?? []) stack.push(neighbor);
+    // `current` always came from `selectedIds` (the seed, or a neighbor drawn from this same
+    // map), so it's always a key here — every selected id is pre-populated on line 18.
+    for (const neighbor of adjacency.get(current)!) stack.push(neighbor);
   }
 
   return visited.size === selectedIds.length;
