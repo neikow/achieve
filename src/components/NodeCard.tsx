@@ -10,7 +10,6 @@ import IconButton from "@/components/ui/IconButton";
 export type NodeCardData = {
   title: string;
   category: string;
-  points: number;
   icon: string;
   status: NodeStatus;
   onAddAbove?: () => void;
@@ -156,19 +155,14 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
           )}
         </div>
 
-        {(data.category || data.points > 0) && (
+        {data.category && (
           <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-ink-muted">
-            {data.category && (
-              <>
-                <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: categoryColor(data.category) }}
-                  aria-hidden
-                />
-                <span className="truncate uppercase tracking-wide">{data.category}</span>
-              </>
-            )}
-            {data.points > 0 && <span className="ml-auto shrink-0 tabular-nums">{data.points} pts</span>}
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full"
+              style={{ backgroundColor: categoryColor(data.category) }}
+              aria-hidden
+            />
+            <span className="truncate uppercase tracking-wide">{data.category}</span>
           </div>
         )}
 

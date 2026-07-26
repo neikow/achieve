@@ -39,7 +39,6 @@ model Node {
   title       String
   notes       String    @default("")
   category    String    @default("")
-  points      Int       @default(0)
   dueDate     DateTime?
   icon        String    @default("")
   posX        Float     @default(0)

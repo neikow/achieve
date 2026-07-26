@@ -8,7 +8,6 @@ const createSchema = z.object({
   title: z.string().trim().min(1).max(200),
   notes: z.string().max(50000).optional().default(""),
   category: z.string().max(100).optional().default(""),
-  points: z.number().int().min(0).max(100000).optional().default(0),
   dueDate: z.string().datetime().nullish(),
   icon: z.string().max(50).optional().default(""),
   posX: z.number().optional().default(0),

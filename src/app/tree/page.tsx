@@ -60,7 +60,6 @@ function blankNode(id: string): ApiNode {
     title: "New node",
     notes: "",
     category: "",
-    points: 0,
     dueDate: null,
     icon: "",
     posX: 0,
@@ -190,7 +189,6 @@ export default function TreePage() {
         data: {
           title: n.title,
           category: n.category,
-          points: n.points,
           icon: n.icon,
           status: computeStatus(n, state.edges, byId),
           onAddAbove: () => addLinkedNode(n, "above"),

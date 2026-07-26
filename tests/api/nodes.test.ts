@@ -48,12 +48,11 @@ describe("GET/POST /api/nodes", () => {
 
   it("creates a node and returns it scoped to the caller", async () => {
     asSession(userId, "a@b.com");
-    const res = await createNode(jsonReq("/api/nodes", "POST", { title: "Learn TypeScript", points: 10 }));
+    const res = await createNode(jsonReq("/api/nodes", "POST", { title: "Learn TypeScript" }));
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.node.title).toBe("Learn TypeScript");
     expect(body.node.userId).toBe(userId);
-    expect(body.node.points).toBe(10);
   });
 
   it("rejects an empty title", async () => {
@@ -179,7 +178,7 @@ describe("PATCH/DELETE /api/nodes/[id]", () => {
     const created = await createNode(jsonReq("/api/nodes", "POST", { title: "Malformed target" }));
     const { node } = await created.json();
 
-    const res = await patchNode(jsonReq(`/api/nodes/${node.id}`, "PATCH", { points: -5 }), {
+    const res = await patchNode(jsonReq(`/api/nodes/${node.id}`, "PATCH", { dueDate: "not-a-date" }), {
       params: Promise.resolve({ id: node.id }),
     });
     expect(res.status).toBe(400);

@@ -8,7 +8,6 @@ const updateSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   notes: z.string().max(50000).optional(),
   category: z.string().max(100).optional(),
-  points: z.number().int().min(0).max(100000).optional(),
   dueDate: z.string().datetime().nullish(),
   icon: z.string().max(50).optional(),
   posX: z.number().optional(),

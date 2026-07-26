@@ -9,7 +9,6 @@ function makeNode(id: string, category = ""): ApiNode {
     title: id,
     notes: "",
     category,
-    points: 0,
     dueDate: null,
     icon: "",
     posX: 0,

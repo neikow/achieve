@@ -34,7 +34,6 @@ export default function NodePanel({
   const [title, setTitle] = useState(node.title);
   const [notes, setNotes] = useState(node.notes);
   const [category, setCategory] = useState(node.category);
-  const [points, setPoints] = useState(node.points);
   const [icon, setIcon] = useState(node.icon);
   const [dueDate, setDueDate] = useState(node.dueDate ? node.dueDate.slice(0, 10) : "");
   const [dueDateEnabled, setDueDateEnabled] = useState(node.dueDate !== null);
@@ -59,14 +58,13 @@ export default function NodePanel({
         title,
         notes,
         category,
-        points,
         icon,
         dueDate: dueDate ? new Date(dueDate).toISOString() : null,
       });
     }, COMMIT_DEBOUNCE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, notes, category, points, icon, dueDate]);
+  }, [title, notes, category, icon, dueDate]);
 
   function toggleComplete() {
     onCommit(node.id, { completed: node.completedAt === null });
@@ -111,14 +109,6 @@ export default function NodePanel({
           onChange={setCategory}
           options={existingCategories}
           wrapperClassName="flex-1"
-        />
-        <TextField
-          label="Points"
-          type="number"
-          min={0}
-          value={points}
-          onChange={(e) => setPoints(Number(e.target.value))}
-          wrapperClassName="w-20"
         />
       </div>
 

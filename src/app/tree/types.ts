@@ -6,7 +6,6 @@ export type ApiNode = {
   title: string;
   notes: string;
   category: string;
-  points: number;
   dueDate: string | null;
   icon: string;
   posX: number;
