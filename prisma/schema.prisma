@@ -1,0 +1,71 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  otpCodes OtpCode[]
+  nodes    Node[]
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  userId     String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Node {
+  id          String    @id @default(cuid())
+  userId      String
+  title       String
+  notes       String    @default("")
+  category    String    @default("")
+  points      Int       @default(0)
+  dueDate     DateTime?
+  icon        String    @default("")
+  posX        Float     @default(0)
+  posY        Float     @default(0)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  prerequisitesFor Prerequisite[] @relation("NodePrerequisites")
+  requiredBy       Prerequisite[] @relation("PrerequisiteOf")
+
+  @@index([userId])
+}
+
+// Edge: `node` requires `prerequisite` to be completed first.
+model Prerequisite {
+  id             String @id @default(cuid())
+  nodeId         String
+  prerequisiteId String
+
+  node         Node @relation("NodePrerequisites", fields: [nodeId], references: [id], onDelete: Cascade)
+  prerequisite Node @relation("PrerequisiteOf", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@unique([nodeId, prerequisiteId])
+  @@index([nodeId])
+  @@index([prerequisiteId])
+}

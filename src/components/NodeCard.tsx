@@ -1,0 +1,192 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Handle, Position } from "@xyflow/react";
+import { Plus, Check } from "lucide-react";
+import type { NodeStatus } from "@/app/tree/types";
+import { categoryColor } from "@/app/tree/categoryColor";
+import IconButton from "@/components/ui/IconButton";
+
+export type NodeCardData = {
+  title: string;
+  category: string;
+  points: number;
+  icon: string;
+  status: NodeStatus;
+  onAddAbove?: () => void;
+  onAddBelow?: () => void;
+  onToggleComplete?: () => void;
+  onRenameCommit?: (title: string) => void;
+};
+
+const STATUS_STYLES: Record<NodeStatus, string> = {
+  locked: "border-border bg-surface text-ink-faint",
+  available: "border-accent-500 bg-surface-raised text-ink",
+  completed: "border-good-500 bg-surface-raised text-ink",
+};
+
+const GHOST_BUTTON_CLASSES =
+  "nodrag absolute left-[calc(50%+22px)] z-10 border border-border bg-surface-overlay text-ink-muted opacity-0 transition-[opacity,background-color,color] duration-150 hover:border-accent-500 hover:bg-accent-500 hover:text-accent-ink group-hover:opacity-100";
+
+type NodeCardProps = {
+  data: NodeCardData;
+  selected?: boolean;
+};
+
+export default function NodeCard({ data, selected }: NodeCardProps) {
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [rippling, setRippling] = useState(false);
+  const wasCompleted = useRef(data.status === "completed");
+  const editableRef = useRef<HTMLDivElement>(null);
+  const completed = data.status === "completed";
+  const locked = data.status === "locked";
+
+  useEffect(() => {
+    if (completed && !wasCompleted.current) {
+      setRippling(true);
+      const timer = setTimeout(() => setRippling(false), 650);
+      wasCompleted.current = completed;
+      return () => clearTimeout(timer);
+    }
+    wasCompleted.current = completed;
+  }, [completed]);
+
+  useEffect(() => {
+    if (!editingTitle || !editableRef.current) return;
+    const el = editableRef.current;
+    el.textContent = data.title;
+    el.focus();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingTitle]);
+
+  function commitRename() {
+    setEditingTitle(false);
+    const trimmed = (editableRef.current?.textContent ?? "").trim();
+    if (trimmed && trimmed !== data.title) data.onRenameCommit?.(trimmed);
+  }
+
+  return (
+    <div className="group relative">
+      {data.onAddAbove && (
+        <IconButton
+          label="Add prerequisite above"
+          onClick={(e) => {
+            e.stopPropagation();
+            data.onAddAbove?.();
+          }}
+          className={`-top-3 ${GHOST_BUTTON_CLASSES}`}
+        >
+          <Plus size={13} />
+        </IconButton>
+      )}
+
+      <div
+        className={`relative w-fit min-w-[96px] max-w-[224px] rounded-md border-[1.5px] px-3 py-2 text-[0.8125rem] transition-colors duration-150 ${STATUS_STYLES[data.status]} ${
+          selected ? "ring-2 ring-accent-400 ring-offset-2 ring-offset-surface" : ""
+        }`}
+      >
+        {rippling && (
+          <span
+            aria-hidden
+            className="animate-node-complete-ripple pointer-events-none absolute inset-0 rounded-md border-2 border-good-500"
+          />
+        )}
+
+        <Handle type="target" position={Position.Top} className="!border-border-strong !bg-surface-overlay" />
+
+        <div className="flex items-start gap-2">
+          {data.icon && <span className="shrink-0 text-base leading-none">{data.icon}</span>}
+
+          {editingTitle ? (
+            <div
+              ref={editableRef}
+              contentEditable
+              suppressContentEditableWarning
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitRename();
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  setEditingTitle(false);
+                }
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="nodrag min-w-0 flex-1 whitespace-normal break-words border-b border-accent-500 bg-transparent font-medium text-ink outline-none"
+            />
+          ) : (
+            <span
+              className="min-w-0 flex-1 whitespace-normal break-words font-medium"
+              onDoubleClick={
+                data.onRenameCommit
+                  ? (e) => {
+                      e.stopPropagation();
+                      setEditingTitle(true);
+                    }
+                  : undefined
+              }
+            >
+              {data.title}
+            </span>
+          )}
+
+          {data.onToggleComplete && (
+            <IconButton
+              label={completed ? "Mark incomplete" : "Mark complete"}
+              disabled={locked && !completed}
+              onClick={(e) => {
+                e.stopPropagation();
+                data.onToggleComplete?.();
+              }}
+              className={`nodrag ml-auto shrink-0 border ${
+                completed
+                  ? "border-good-500 bg-good-500 text-good-ink"
+                  : "border-border-strong bg-transparent text-transparent hover:border-accent-500 hover:text-accent-500"
+              }`}
+            >
+              <Check size={12} strokeWidth={3} />
+            </IconButton>
+          )}
+        </div>
+
+        {(data.category || data.points > 0) && (
+          <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-ink-muted">
+            {data.category && (
+              <>
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: categoryColor(data.category) }}
+                  aria-hidden
+                />
+                <span className="truncate uppercase tracking-wide">{data.category}</span>
+              </>
+            )}
+            {data.points > 0 && <span className="ml-auto shrink-0 tabular-nums">{data.points} pts</span>}
+          </div>
+        )}
+
+        <Handle type="source" position={Position.Bottom} className="!border-border-strong !bg-surface-overlay" />
+      </div>
+
+      {data.onAddBelow && (
+        <IconButton
+          label="Add dependent below"
+          onClick={(e) => {
+            e.stopPropagation();
+            data.onAddBelow?.();
+          }}
+          className={`-bottom-3 ${GHOST_BUTTON_CLASSES}`}
+        >
+          <Plus size={13} />
+        </IconButton>
+      )}
+    </div>
+  );
+}

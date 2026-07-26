@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
+@theme {
+  /* Ink (text), tinted toward the accent hue at near-zero chroma */
+  --color-ink: oklch(93% 0.006 75);
+  --color-ink-muted: oklch(68% 0.014 75);
+  --color-ink-faint: oklch(48% 0.01 75);
+
+  /* Surfaces — depth via lightness steps, never pure black */
+  --color-surface: oklch(15.5% 0.007 75);
+  --color-surface-raised: oklch(19.5% 0.008 75);
+  --color-surface-overlay: oklch(24% 0.009 75);
+
+  --color-border: oklch(30% 0.009 75);
+  --color-border-strong: oklch(39% 0.011 75);
+
+  /* Accent — warm brass/gold, the interface's one accent color */
+  --color-accent-300: oklch(85% 0.08 78);
+  --color-accent-400: oklch(79% 0.11 77);
+  --color-accent-500: oklch(72% 0.14 76);
+  --color-accent-600: oklch(63% 0.14 74);
+  --color-accent-ink: oklch(19% 0.02 76);
+
+  /* Reserved exclusively for the completed / done semantic */
+  --color-good-400: oklch(70% 0.1 148);
+  --color-good-500: oklch(58% 0.1 148);
+  --color-good-ink: oklch(20% 0.025 148);
+
+  --color-danger-400: oklch(70% 0.11 27);
+  --color-danger-500: oklch(60% 0.15 27);
+  --color-danger-ink: oklch(20% 0.03 27);
+
+  --font-sans: var(--font-archivo);
+  --font-mono: var(--font-jetbrains-mono);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: 350;
+}
+
+@keyframes node-complete-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.animate-node-complete-ripple {
+  animation: node-complete-ripple 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-node-complete-ripple {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.ProseMirror {
+  outline: none;
+}
+
+.ProseMirror p {
+  margin: 0.25rem 0;
+}
+
+.ProseMirror p:first-child {
+  margin-top: 0;
+}
+
+.ProseMirror p:last-child {
+  margin-bottom: 0;
+}
+
+.ProseMirror ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+  margin: 0.25rem 0;
+}
+
+.ProseMirror ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+  margin: 0.25rem 0;
+}
+
+.ProseMirror li p {
+  margin: 0;
 }
