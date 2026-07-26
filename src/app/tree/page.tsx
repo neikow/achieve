@@ -37,7 +37,7 @@ import {
   type NodeFieldPatch,
 } from "./commands";
 import { useTreeHistory } from "./useTreeHistory";
-import { computeLayout } from "./dagreLayout";
+import { computeLayout, NODE_WIDTH, NODE_HEIGHT } from "./dagreLayout";
 import { useCompletionSound } from "./useCompletionSound";
 
 const nodeTypes = { achievement: NodeCard };
@@ -166,10 +166,18 @@ export default function TreePage() {
       direction === "above"
         ? { id: `${source.id}:${newNode.id}`, nodeId: source.id, prerequisiteId: newNode.id }
         : { id: `${newNode.id}:${source.id}`, nodeId: newNode.id, prerequisiteId: source.id };
-    const layoutCmd = buildAutoArrangeCommand(nextNodes, [...state.edges, newEdge]);
+    const nextEdges = [...state.edges, newEdge];
+    const layoutCmd = buildAutoArrangeCommand(nextNodes, nextEdges);
 
     history.run(combineCommands([createCmd, edgeCmd, ...(layoutCmd ? [layoutCmd] : [])]));
     setSelectedId(newNode.id);
+
+    const finalPos = computeLayout(nextNodes, nextEdges).find((p) => p.id === newNode.id);
+    const center = finalPos ?? { x: newNode.posX, y: newNode.posY };
+    rfInstance.current?.setCenter(center.x + NODE_WIDTH / 2, center.y + NODE_HEIGHT / 2, {
+      zoom: rfInstance.current.getZoom(),
+      duration: 400,
+    });
   }
 
   const flowNodes: FlowNode<NodeCardData>[] = useMemo(

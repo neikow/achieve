@@ -1,8 +1,8 @@
 import dagre from "@dagrejs/dagre";
 import type { ApiNode, ApiEdge } from "./types";
 
-const NODE_WIDTH = 200;
-const NODE_HEIGHT = 72;
+export const NODE_WIDTH = 200;
+export const NODE_HEIGHT = 72;
 
 type Positioned = { node: ApiNode; x: number; y: number };
 
