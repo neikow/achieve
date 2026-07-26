@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, Copy, Check, Trash2 } from "lucide-react";
+import { X, Copy, Check, Trash2, CalendarPlus, CalendarX } from "lucide-react";
 import type { ApiNode, NodeStatus } from "@/app/tree/types";
 import type { NodeFieldPatch } from "@/app/tree/commands";
 import Button from "@/components/ui/Button";
@@ -37,6 +37,13 @@ export default function NodePanel({
   const [points, setPoints] = useState(node.points);
   const [icon, setIcon] = useState(node.icon);
   const [dueDate, setDueDate] = useState(node.dueDate ? node.dueDate.slice(0, 10) : "");
+  const [dueDateEnabled, setDueDateEnabled] = useState(node.dueDate !== null);
+
+  function toggleDueDate() {
+    const next = !dueDateEnabled;
+    setDueDateEnabled(next);
+    if (!next) setDueDate("");
+  }
 
   // Parent renders NodePanel with key={node.id}, so switching the selected node remounts
   // this component fresh — no effect needed to reset fields when `node` changes.
@@ -115,13 +122,31 @@ export default function NodePanel({
         />
       </div>
 
-      <TextField
-        label="Due date"
-        type="date"
-        value={dueDate}
-        onChange={(e) => setDueDate(e.target.value)}
-        wrapperClassName="mb-4"
-      />
+      <div className="mb-4">
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">Due date</span>
+          <button
+            type="button"
+            onClick={toggleDueDate}
+            className="flex items-center gap-1 text-[11px] text-ink-muted transition-colors duration-100 hover:text-ink"
+          >
+            {dueDateEnabled ? (
+              <>
+                <CalendarX size={12} />
+                Remove
+              </>
+            ) : (
+              <>
+                <CalendarPlus size={12} />
+                Add due date
+              </>
+            )}
+          </button>
+        </div>
+        {dueDateEnabled && (
+          <TextField type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} autoFocus />
+        )}
+      </div>
 
       <RichTextEditor label="Notes / journal" content={notes} onChange={setNotes} wrapperClassName="mb-4" />
 
