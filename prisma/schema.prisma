@@ -17,6 +17,7 @@ model User {
 
   otpCodes OtpCode[]
   nodes    Node[]
+  tabs     Tab[]
 }
 
 model OtpCode {
@@ -51,6 +52,34 @@ model Node {
 
   prerequisitesFor Prerequisite[] @relation("NodePrerequisites")
   requiredBy       Prerequisite[] @relation("PrerequisiteOf")
+
+  // Set when this node has been grouped into a tab (it's a member of that tab's sub-graph).
+  memberOfTabId String?
+  memberOfTab   Tab?    @relation("TabMembers", fields: [memberOfTabId], references: [id], onDelete: SetNull)
+
+  // Set (inverse) when this node IS a tab's nested-node placeholder in the main graph.
+  representsTab Tab? @relation("TabNestedNode")
+
+  @@index([userId])
+  @@index([memberOfTabId])
+}
+
+// A named, optionally-pinned sub-graph carved out of a selection of nodes.
+// `nestedNode` is the placeholder that represents the whole tab as one node
+// in the main graph; `members` are the real nodes living inside the tab.
+model Tab {
+  id           String   @id @default(cuid())
+  userId       String
+  name         String
+  pinned       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  nestedNodeId String @unique
+  nestedNode   Node   @relation("TabNestedNode", fields: [nestedNodeId], references: [id], onDelete: Cascade)
+  members      Node[] @relation("TabMembers")
 
   @@index([userId])
 }
