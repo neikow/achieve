@@ -20,3 +20,12 @@ export type ApiEdge = {
   nodeId: string;
   prerequisiteId: string;
 };
+
+export type ApiTab = {
+  id: string;
+  name: string;
+  pinned: boolean;
+  nestedNodeId: string;
+  completedAt: string | null;
+  memberCount: number;
+};

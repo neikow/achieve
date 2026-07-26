@@ -13,6 +13,7 @@ export type NodeCardData = {
   category: string;
   icon: string;
   status: NodeStatus;
+  isTab?: boolean;
   onAddAbove?: () => void;
   onAddBelow?: () => void;
   onToggleComplete?: () => void;
@@ -85,6 +86,19 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
         >
           <Plus size={13} />
         </IconButton>
+      )}
+
+      {data.isTab && (
+        <>
+          <div
+            className={`absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-md border-[1.5px] ${STATUS_STYLES[data.status]}`}
+            aria-hidden
+          />
+          <div
+            className={`absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-md border-[1.5px] ${STATUS_STYLES[data.status]}`}
+            aria-hidden
+          />
+        </>
       )}
 
       <div

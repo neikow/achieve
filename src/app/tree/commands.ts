@@ -103,7 +103,7 @@ export function buildFieldPatchDiff(
   return { prev, next };
 }
 
-function createNodeBody(node: ApiNode) {
+function createNodeBody(node: ApiNode, tabId?: string) {
   return {
     id: node.id,
     title: node.title,
@@ -113,6 +113,7 @@ function createNodeBody(node: ApiNode) {
     icon: node.icon,
     posX: node.posX,
     posY: node.posY,
+    ...(tabId ? { tabId } : {}),
   };
 }
 
@@ -128,7 +129,7 @@ export function combineCommands(commands: Command[]): Command {
   };
 }
 
-export function createNodeCommand(deps: CommandDeps, node: ApiNode): Command {
+export function createNodeCommand(deps: CommandDeps, node: ApiNode, tabId?: string): Command {
   function applyLocal() {
     deps.setState((prev) => ({ ...prev, nodes: [...prev.nodes, node] }));
   }
@@ -141,7 +142,7 @@ export function createNodeCommand(deps: CommandDeps, node: ApiNode): Command {
   return {
     redo: () => {
       applyLocal();
-      void request(deps, "/api/nodes", jsonInit("POST", createNodeBody(node)), "Create node").then((ok) => {
+      void request(deps, "/api/nodes", jsonInit("POST", createNodeBody(node, tabId)), "Create node").then((ok) => {
         if (!ok) revertLocal();
       });
     },
@@ -152,7 +153,7 @@ export function createNodeCommand(deps: CommandDeps, node: ApiNode): Command {
   };
 }
 
-export function deleteNodeCommand(deps: CommandDeps, node: ApiNode, incidentEdges: ApiEdge[]): Command {
+export function deleteNodeCommand(deps: CommandDeps, node: ApiNode, incidentEdges: ApiEdge[], tabId?: string): Command {
   function applyLocal() {
     deps.setState((prev) => ({
       nodes: prev.nodes.filter((n) => n.id !== node.id),
@@ -175,7 +176,7 @@ export function deleteNodeCommand(deps: CommandDeps, node: ApiNode, incidentEdge
     undo: () => {
       revertLocal();
       void (async () => {
-        const created = await request(deps, "/api/nodes", jsonInit("POST", createNodeBody(node)), "Restore node");
+        const created = await request(deps, "/api/nodes", jsonInit("POST", createNodeBody(node, tabId)), "Restore node");
         if (!created) return;
         if (node.completedAt) {
           await request(deps, `/api/nodes/${node.id}`, jsonInit("PATCH", { completed: true }), "Restore node");
@@ -290,7 +291,7 @@ export function removeEdgeCommand(deps: CommandDeps, nodeId: string, prerequisit
   return { redo: inverse.undo, undo: inverse.redo };
 }
 
-export function duplicateNodeCommand(deps: CommandDeps, source: ApiNode): Command {
+export function duplicateNodeCommand(deps: CommandDeps, source: ApiNode, tabId?: string): Command {
   const duplicate: ApiNode = {
     ...source,
     id: crypto.randomUUID(),
@@ -299,5 +300,5 @@ export function duplicateNodeCommand(deps: CommandDeps, source: ApiNode): Comman
     posY: source.posY + 40,
     completedAt: null,
   };
-  return createNodeCommand(deps, duplicate);
+  return createNodeCommand(deps, duplicate, tabId);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, Copy, Check, Trash2, CalendarPlus, CalendarX } from "lucide-react";
+import { X, Copy, Check, Trash2, CalendarPlus, CalendarX, ExternalLink, Ungroup } from "lucide-react";
 import type { ApiNode, NodeStatus } from "@/app/tree/types";
 import type { NodeFieldPatch } from "@/app/tree/commands";
 import Button from "@/components/ui/Button";
@@ -11,10 +11,17 @@ import Combobox from "@/components/ui/Combobox";
 import IconPicker from "@/components/ui/IconPicker";
 import RichTextEditor from "@/components/ui/RichTextEditor";
 
+type TabInfo = {
+  memberCount: number;
+  onOpenTab: () => void;
+  onUngroup: () => void;
+};
+
 type Props = {
   node: ApiNode;
   status: NodeStatus;
   existingCategories: string[];
+  tabInfo?: TabInfo;
   onClose: () => void;
   onCommit: (id: string, patch: NodeFieldPatch) => void;
   onDuplicate: (id: string) => void;
@@ -27,6 +34,7 @@ export default function NodePanel({
   node,
   status,
   existingCategories,
+  tabInfo,
   onClose,
   onCommit,
   onDuplicate,
@@ -135,25 +143,46 @@ export default function NodePanel({
 
       <RichTextEditor label="Notes / journal" content={notes} onChange={setNotes} wrapperClassName="mb-4" />
 
-      <div className="flex gap-2">
-        <Button variant="secondary" className="flex-1" onClick={() => onDuplicate(node.id)}>
-          <Copy size={14} />
-          Duplicate
+      {tabInfo ? (
+        <>
+          <p className="mb-3 text-[0.8125rem] text-ink-muted">
+            {tabInfo.memberCount} node{tabInfo.memberCount === 1 ? "" : "s"} inside — completes automatically once
+            every one of them is done.
+          </p>
+          <div className="flex gap-2">
+            <Button variant="secondary" className="flex-1" onClick={tabInfo.onOpenTab}>
+              <ExternalLink size={14} />
+              Open tab
+            </Button>
+            <Button variant="secondary" className="flex-1" onClick={tabInfo.onUngroup}>
+              <Ungroup size={14} />
+              Ungroup
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" onClick={() => onDuplicate(node.id)}>
+            <Copy size={14} />
+            Duplicate
+          </Button>
+          <Button
+            variant="primary"
+            className="flex-1"
+            onClick={toggleComplete}
+            disabled={status === "locked" && node.completedAt === null}
+          >
+            <Check size={14} />
+            {node.completedAt ? "Mark incomplete" : "Mark complete"}
+          </Button>
+        </div>
+      )}
+      {!tabInfo && (
+        <Button variant="danger" className="mt-2 w-full" onClick={() => onDelete(node.id)}>
+          <Trash2 size={14} />
+          Delete node
         </Button>
-        <Button
-          variant="primary"
-          className="flex-1"
-          onClick={toggleComplete}
-          disabled={status === "locked" && node.completedAt === null}
-        >
-          <Check size={14} />
-          {node.completedAt ? "Mark incomplete" : "Mark complete"}
-        </Button>
-      </div>
-      <Button variant="danger" className="mt-2 w-full" onClick={() => onDelete(node.id)}>
-        <Trash2 size={14} />
-        Delete node
-      </Button>
+      )}
     </div>
   );
 }

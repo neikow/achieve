@@ -7,3 +7,4 @@ export type { MenuItem } from "./Menu";
 export { default as Combobox } from "./Combobox";
 export { default as RichTextEditor } from "./RichTextEditor";
 export { default as IconPicker } from "./IconPicker";
+export { default as TextPromptPopover } from "./TextPromptPopover";
