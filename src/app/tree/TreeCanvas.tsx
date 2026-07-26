@@ -201,6 +201,10 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
     });
   }
 
+  // Deliberately NOT derived from selectedId/selectedIds: React Flow owns `.selected` itself
+  // (it sets it internally on click/marquee-select). Feeding our own selection state back in
+  // here would make flowNodes depend on the very selection state that onSelectionChange below
+  // produces from the resulting nodes — a cycle that free-runs as an infinite render loop.
   const flowNodes: FlowNode<NodeCardData>[] = useMemo(
     () =>
       state.nodes.map((n) => {
@@ -209,7 +213,6 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
           id: n.id,
           type: "achievement",
           position: { x: n.posX, y: n.posY },
-          selected: n.id === selectedId || selectedIds.includes(n.id),
           data: {
             title: n.title,
             category: n.category,
@@ -224,7 +227,7 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.nodes, state.edges, byId, selectedId, selectedIds, tabByNestedNodeId]
+    [state.nodes, state.edges, byId, tabByNestedNodeId]
   );
 
   const flowEdges: Edge[] = useMemo(
@@ -242,7 +245,14 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
   const [nodes, setNodes, onNodesChange] = useNodesState(flowNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(flowEdges);
 
-  useEffect(() => setNodes(flowNodes), [flowNodes, setNodes]);
+  useEffect(() => {
+    // Re-apply whatever React Flow currently has marked as selected onto the fresh node
+    // objects, so a resync (after any mutation) doesn't wipe out the user's selection.
+    setNodes((current) => {
+      const selected = new Set(current.filter((n) => n.selected).map((n) => n.id));
+      return flowNodes.map((n) => (selected.has(n.id) ? { ...n, selected: true } : n));
+    });
+  }, [flowNodes, setNodes]);
   useEffect(() => setEdges(flowEdges), [flowEdges, setEdges]);
 
   function onNodeDragStop(_event: unknown, node: FlowNode) {
