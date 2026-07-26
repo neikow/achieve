@@ -516,7 +516,12 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
         onNodeContextMenu={onNodeContextMenu}
         onPaneContextMenu={onPaneContextMenu}
         onPaneClick={() => setSelectedId(null)}
-        onSelectionChange={({ nodes: selected }) => setSelectedIds(selected.map((n) => n.id))}
+        onSelectionChange={({ nodes: selected }) => {
+          const ids = selected.map((n) => n.id);
+          setSelectedIds((prev) =>
+            prev.length === ids.length && ids.every((id) => prev.includes(id)) ? prev : ids
+          );
+        }}
         onInit={(instance) => {
           rfInstance.current = instance;
         }}
