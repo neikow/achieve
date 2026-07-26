@@ -31,7 +31,7 @@ export default function IconPicker({ label, value, onChange, wrapperClassName = 
         {SelectedIcon ? <SelectedIcon size={16} /> : <span className="text-xs text-ink-faint">None</span>}
       </button>
       {open && (
-        <div className="absolute z-20 mt-1 grid w-56 grid-cols-6 gap-1 rounded-md border border-border bg-surface-overlay p-2 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]">
+        <div className="animate-dropdown-in absolute z-20 mt-1 grid w-56 grid-cols-6 gap-1 rounded-md border border-border bg-surface-overlay p-2 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]">
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}

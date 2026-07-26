@@ -47,7 +47,7 @@ export default function Menu({ x, y, items, onClose }: Props) {
     <div
       ref={ref}
       style={{ left, top }}
-      className="fixed z-50 min-w-[200px] rounded-md border border-border bg-surface-overlay p-1 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]"
+      className="animate-dropdown-in fixed z-50 min-w-[200px] rounded-md border border-border bg-surface-overlay p-1 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]"
     >
       {items.map((item, i) => (
         <button

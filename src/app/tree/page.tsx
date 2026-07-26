@@ -394,7 +394,7 @@ export default function TreePage() {
       </div>
 
       {errorMsg && (
-        <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-danger-500/40 bg-surface-overlay px-3.5 py-2 text-[0.8125rem] text-danger-400">
+        <div className="animate-fade-in absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-danger-500/40 bg-surface-overlay px-3.5 py-2 text-[0.8125rem] text-danger-400">
           <AlertTriangle size={15} className="shrink-0" />
           {errorMsg}
         </div>

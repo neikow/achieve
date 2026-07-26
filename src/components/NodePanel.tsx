@@ -72,7 +72,7 @@ export default function NodePanel({
   }
 
   return (
-    <div className="fixed right-0 top-0 h-full w-96 overflow-y-auto border-l border-border bg-surface p-5">
+    <div className="animate-panel-slide-in fixed right-0 top-0 h-full w-96 overflow-y-auto border-l border-border bg-surface p-5">
       <div className="mb-5 flex items-center justify-between">
         <span
           className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide ${

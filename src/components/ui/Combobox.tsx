@@ -35,7 +35,7 @@ export default function Combobox({ label, value, onChange, options, placeholder,
         autoComplete="off"
       />
       {open && (filtered.length > 0 || (value.trim() && !hasExactMatch)) && (
-        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-md border border-border bg-surface-overlay py-1 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]">
+        <div className="animate-dropdown-in absolute z-20 mt-1 w-full overflow-hidden rounded-md border border-border bg-surface-overlay py-1 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]">
           {filtered.map((option) => (
             <button
               key={option}

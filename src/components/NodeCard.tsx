@@ -73,7 +73,7 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
   }
 
   return (
-    <div className="group relative">
+    <div className="group relative animate-node-enter">
       {data.onAddAbove && (
         <IconButton
           label="Add prerequisite above"
