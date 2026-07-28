@@ -1,14 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Settings, LogOut } from "lucide-react";
 import TabBar from "@/components/TabBar";
+import IconButton from "@/components/ui/IconButton";
+import Menu from "@/components/ui/Menu";
 import TreeCanvas from "./TreeCanvas";
 import type { ApiTab } from "./types";
 
 export default function TreePage() {
+  const router = useRouter();
   const [tabs, setTabs] = useState<ApiTab[]>([]);
   const [viewingTabId, setViewingTabId] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [settingsMenuPos, setSettingsMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+  }
 
   async function loadTabs() {
     const res = await fetch("/api/tabs");
@@ -59,7 +71,7 @@ export default function TreePage() {
 
   return (
     <div className="flex h-screen w-screen flex-col bg-surface">
-      <div className="z-10 border-b border-border bg-surface px-4 py-2">
+      <div className="z-20 flex items-center justify-between border-b border-border bg-surface px-4 py-2">
         <TabBar
           tabs={tabs}
           activeTabId={viewingTabId}
@@ -69,6 +81,27 @@ export default function TreePage() {
           onRename={renameTab}
           onUngroup={ungroupTab}
         />
+
+        <IconButton
+          ref={settingsButtonRef}
+          label="Settings"
+          onClick={() => {
+            const rect = settingsButtonRef.current?.getBoundingClientRect();
+            if (rect) setSettingsMenuPos({ x: rect.right, y: rect.bottom + 6 });
+          }}
+          className="h-8 w-8 border border-border bg-surface-raised text-ink-muted hover:bg-surface-overlay hover:text-ink"
+        >
+          <Settings size={15} />
+        </IconButton>
+
+        {settingsMenuPos && (
+          <Menu
+            x={settingsMenuPos.x}
+            y={settingsMenuPos.y}
+            onClose={() => setSettingsMenuPos(null)}
+            items={[{ label: "Log out", icon: LogOut, onClick: logout }]}
+          />
+        )}
       </div>
       <div className="relative flex-1">
         <TreeCanvas
@@ -79,6 +112,7 @@ export default function TreePage() {
           onTabsChanged={loadTabs}
           onEnterTab={(id) => setViewingTabId(id)}
           onUngroupTab={ungroupTab}
+          onExitTab={() => setViewingTabId(null)}
         />
       </div>
     </div>

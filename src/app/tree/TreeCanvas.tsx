@@ -21,8 +21,7 @@ import {
   Undo2,
   Redo2,
   LayoutGrid,
-  Settings,
-  LogOut,
+  ArrowLeft,
   AlertTriangle,
   Copy,
   Trash2,
@@ -99,9 +98,18 @@ type TreeCanvasProps = {
   onTabsChanged: () => void;
   onEnterTab: (tabId: string) => void;
   onUngroupTab: (tabId: string) => void;
+  onExitTab: () => void;
 };
 
-export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, onEnterTab, onUngroupTab }: TreeCanvasProps) {
+export default function TreeCanvas({
+  tabId,
+  tabs,
+  reloadToken,
+  onTabsChanged,
+  onEnterTab,
+  onUngroupTab,
+  onExitTab,
+}: TreeCanvasProps) {
   const router = useRouter();
   const [state, setState] = useState<TreeState>({ nodes: [], edges: [] });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -109,10 +117,8 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [settingsMenuPos, setSettingsMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [groupPrompt, setGroupPrompt] = useState<{ x: number; y: number } | null>(null);
   const rfInstance = useRef<ReactFlowInstance<FlowNode<NodeCardData>, Edge> | null>(null);
-  const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const history = useTreeHistory();
   const playCompleteSound = useCompletionSound();
 
@@ -362,11 +368,6 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
     if (layoutCmd) history.run(layoutCmd);
   }
 
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  }
-
   const groupable = useMemo(
     () => selectedIds.length >= 2 && isSelectionGroupable(selectedIds, state.edges),
     [selectedIds, state.edges]
@@ -461,7 +462,7 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
 
   return (
     <div className="h-full w-full bg-surface" onDoubleClick={onPaneDoubleClick}>
-      <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between">
+      <div className="absolute inset-x-4 top-4 z-10 flex items-center">
         <div className="flex items-center gap-1 rounded-md border border-border bg-surface-raised p-1">
           <Button variant="primary" size="sm" onClick={addNode}>
             <Plus size={15} />
@@ -487,19 +488,16 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
             <LayoutGrid size={15} />
             Auto arrange
           </Button>
+          {tabId && (
+            <>
+              <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+              <Button variant="ghost" size="sm" onClick={onExitTab} title="Back to main graph">
+                <ArrowLeft size={15} />
+                Exit tab
+              </Button>
+            </>
+          )}
         </div>
-
-        <IconButton
-          ref={settingsButtonRef}
-          label="Settings"
-          onClick={() => {
-            const rect = settingsButtonRef.current?.getBoundingClientRect();
-            if (rect) setSettingsMenuPos({ x: rect.right, y: rect.bottom + 6 });
-          }}
-          className="h-8 w-8 border border-border bg-surface-raised text-ink-muted hover:bg-surface-overlay hover:text-ink"
-        >
-          <Settings size={15} />
-        </IconButton>
       </div>
 
       {errorMsg && (
@@ -584,15 +582,6 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
           y={contextMenu.y}
           onClose={() => setContextMenu(null)}
           items={contextMenu.nodeId ? nodeContextMenuItems : canvasContextMenuItems}
-        />
-      )}
-
-      {settingsMenuPos && (
-        <Menu
-          x={settingsMenuPos.x}
-          y={settingsMenuPos.y}
-          onClose={() => setSettingsMenuPos(null)}
-          items={[{ label: "Log out", icon: LogOut, onClick: logout }]}
         />
       )}
 
