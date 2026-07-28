@@ -59,10 +59,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-950 px-4">
-      <div className="w-full max-w-sm rounded-xl border border-neutral-800 bg-neutral-900 p-8 shadow-xl">
-        <h1 className="mb-1 text-2xl font-semibold text-neutral-50">Achieve</h1>
-        <p className="mb-6 text-sm text-neutral-400">
+    <div className="flex min-h-screen items-center justify-center bg-surface px-4">
+      <div className="w-full max-w-sm rounded-xl border border-border bg-surface-raised p-8 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]">
+        <h1 className="mb-1 text-2xl font-semibold text-ink">Achieve</h1>
+        <p className="mb-6 text-sm text-ink-muted">
           {step === "email" ? "Sign in with your email" : `Enter the code sent to ${email}`}
         </p>
 
@@ -76,7 +76,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            {error && <p className="text-sm text-red-400">{error}</p>}
+            {error && <p className="text-sm text-danger-400">{error}</p>}
             <Button type="submit" variant="primary" disabled={loading} className="w-full">
               {loading ? "Sending…" : "Send code"}
             </Button>
@@ -95,7 +95,7 @@ export default function LoginPage() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               className="text-center text-lg tracking-widest"
             />
-            {error && <p className="text-sm text-red-400">{error}</p>}
+            {error && <p className="text-sm text-danger-400">{error}</p>}
             <Button type="submit" variant="primary" disabled={loading} className="w-full">
               {loading ? "Verifying…" : "Verify"}
             </Button>

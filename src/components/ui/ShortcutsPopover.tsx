@@ -5,9 +5,10 @@ import { useEffect } from "react";
 type Shortcut = { keys: string[]; label: string };
 
 const SHORTCUTS: Shortcut[] = [
+  { keys: ["Shift/Cmd", "+", "click", "or", "drag"], label: "Select multiple nodes" },
+  { keys: ["Ctrl/Cmd", "G"], label: "Group selection into a tab" },
   { keys: ["Ctrl/Cmd", "Z"], label: "Undo" },
   { keys: ["Ctrl/Cmd", "Shift", "Z"], label: "Redo" },
-  { keys: ["Ctrl/Cmd", "G"], label: "Group selection into a tab" },
   { keys: ["Ctrl/Cmd", "F"], label: "Search nodes" },
   { keys: ["Delete", "/", "Backspace"], label: "Delete selected node(s)" },
   { keys: ["Double-click", "canvas"], label: "Add a node here" },

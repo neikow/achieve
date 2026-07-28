@@ -187,6 +187,7 @@ export default function NodePanel({
             }`}
             onClick={() => onToggleComplete(node.id)}
             disabled={status === "locked" && node.completedAt === null}
+            title={status === "locked" && node.completedAt === null ? "Complete its prerequisites first" : undefined}
           >
             <Check size={14} />
             {node.completedAt ? "Mark incomplete" : "Mark complete"}

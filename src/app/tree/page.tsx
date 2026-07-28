@@ -6,7 +6,10 @@ import { Settings, LogOut } from "lucide-react";
 import TabBar from "@/components/TabBar";
 import IconButton from "@/components/ui/IconButton";
 import Menu from "@/components/ui/Menu";
+import Toast from "@/components/ui/Toast";
 import TreeCanvas from "./TreeCanvas";
+import { useToast } from "./useToast";
+import { useConfirm } from "./useConfirm";
 import type { ApiTab } from "./types";
 
 export default function TreePage() {
@@ -16,6 +19,8 @@ export default function TreePage() {
   const [reloadToken, setReloadToken] = useState(0);
   const [settingsMenuPos, setSettingsMenuPos] = useState<{ x: number; y: number } | null>(null);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
+  const { errorMsg, infoMsg, showError } = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -37,11 +42,16 @@ export default function TreePage() {
   }, []);
 
   async function renameTab(id: string, name: string) {
-    await fetch(`/api/tabs/${id}`, {
+    const res = await fetch(`/api/tabs/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showError(`Rename tab: ${data.error ?? "could not save"}`);
+      return;
+    }
     await loadTabs();
     setReloadToken((n) => n + 1);
   }
@@ -49,11 +59,16 @@ export default function TreePage() {
   async function togglePin(id: string) {
     const tab = tabs.find((t) => t.id === id);
     if (!tab) return;
-    await fetch(`/api/tabs/${id}`, {
+    const res = await fetch(`/api/tabs/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pinned: !tab.pinned }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showError(`${tab.pinned ? "Unpin" : "Pin"} tab: ${data.error ?? "could not save"}`);
+      return;
+    }
     await loadTabs();
   }
 
@@ -63,16 +78,27 @@ export default function TreePage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, nodeIds: [] }),
     });
-    if (!res.ok) return;
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showError(`New tab: ${data.error ?? "could not create"}`);
+      return;
+    }
     const { tab } = await res.json();
     await loadTabs();
     setViewingTabId(tab.id);
   }
 
   async function ungroupTab(id: string) {
-    if (!confirm("Ungroup this tab? Its nodes return to the surrounding graph.")) return;
+    const ok = await confirm("Ungroup this tab?", "Its nodes return to the surrounding graph.", {
+      confirmLabel: "Ungroup",
+    });
+    if (!ok) return;
     const res = await fetch(`/api/tabs/${id}`, { method: "DELETE" });
-    if (!res.ok) return;
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showError(`Ungroup tab: ${data.error ?? "could not ungroup"}`);
+      return;
+    }
     await loadTabs();
     if (viewingTabId === id) {
       setViewingTabId(null);
@@ -84,13 +110,18 @@ export default function TreePage() {
   async function deleteTab(id: string) {
     const tab = tabs.find((t) => t.id === id);
     const count = tab?.memberCount ?? 0;
-    const warning =
+    const message =
       count > 0
         ? `Permanently delete "${tab?.name}" and the ${count} node${count === 1 ? "" : "s"} inside it? This cannot be undone.`
         : `Permanently delete "${tab?.name}"? This cannot be undone.`;
-    if (!confirm(warning)) return;
+    const ok = await confirm("Delete this tab?", message, { danger: true, confirmLabel: "Delete" });
+    if (!ok) return;
     const res = await fetch(`/api/tabs/${id}?mode=delete`, { method: "DELETE" });
-    if (!res.ok) return;
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showError(`Delete tab: ${data.error ?? "could not delete"}`);
+      return;
+    }
     await loadTabs();
     if (viewingTabId === id) {
       setViewingTabId(null);
@@ -148,6 +179,8 @@ export default function TreePage() {
           onExitTab={() => setViewingTabId(null)}
         />
       </div>
+      <Toast error={errorMsg} info={infoMsg} />
+      {confirmDialog}
     </div>
   );
 }

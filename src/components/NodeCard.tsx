@@ -35,8 +35,10 @@ const STATUS_STYLES: Record<NodeStatus, string> = {
   completed: "border-good-500 bg-surface-raised text-ink",
 };
 
+// Faintly visible at rest (not opacity-0) so the app's core linking affordance is
+// discoverable without requiring a hover to even know it exists.
 const GHOST_BUTTON_CLASSES =
-  "nodrag absolute left-[calc(50%+22px)] z-10 border border-border bg-surface-overlay text-ink-muted opacity-0 transition-[opacity,background-color,color] duration-150 hover:border-accent-500 hover:bg-accent-500 hover:text-accent-ink group-hover:opacity-100";
+  "nodrag absolute left-[calc(50%+22px)] z-10 border border-border bg-surface-overlay text-ink-muted opacity-35 transition-[opacity,background-color,color] duration-150 hover:border-accent-500 hover:bg-accent-500 hover:text-accent-ink hover:opacity-100 group-hover:opacity-100";
 
 type NodeCardProps = {
   data: NodeCardData;
@@ -168,7 +170,7 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
 
           {data.onToggleComplete && (
             <IconButton
-              label={completed ? "Mark incomplete" : "Mark complete"}
+              label={locked && !completed ? "Complete its prerequisites first" : completed ? "Mark incomplete" : "Mark complete"}
               disabled={locked && !completed}
               onClick={(e) => {
                 e.stopPropagation();

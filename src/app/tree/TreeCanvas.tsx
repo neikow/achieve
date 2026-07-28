@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -22,8 +22,6 @@ import {
   Redo2,
   LayoutGrid,
   DoorOpen,
-  AlertTriangle,
-  CheckCircle2,
   Copy,
   Trash2,
   Check,
@@ -67,6 +65,9 @@ import {
 import { useTreeHistory } from "./useTreeHistory";
 import { computeLayout, NODE_WIDTH, NODE_HEIGHT } from "./dagreLayout";
 import { useCompletionSound } from "./useCompletionSound";
+import { useToast } from "./useToast";
+import { useConfirm } from "./useConfirm";
+import Toast from "@/components/ui/Toast";
 import { isSelectionGroupable } from "@/lib/groupSelection";
 import { exportToMarkdown, parseMarkdown } from "./markdown";
 import { buildLearnPrompt } from "./learnPrompt";
@@ -137,8 +138,8 @@ export default function TreeCanvas({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const { errorMsg, infoMsg, showError, showInfo } = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [edgeMenu, setEdgeMenu] = useState<EdgeMenuState | null>(null);
   const [groupPrompt, setGroupPrompt] = useState<{ x: number; y: number } | null>(null);
@@ -158,7 +159,7 @@ export default function TreeCanvas({
 
   const nodesUrl = tabId ? `/api/tabs/${tabId}/nodes` : "/api/nodes";
 
-  const deps: CommandDeps = useMemo(() => ({ setState, onError: setErrorMsg }), []);
+  const deps: CommandDeps = useMemo(() => ({ setState, onError: showError }), [showError]);
 
   useEffect(() => {
     (async () => {
@@ -171,7 +172,7 @@ export default function TreeCanvas({
         // Most commonly: this tab was deleted (elsewhere, or by deleting its placeholder
         // node) since the tab bar's list was last refreshed. Bounce back to the main graph
         // instead of rendering a broken view off a 404 body.
-        setErrorMsg(tabId ? "That tab no longer exists" : "Couldn't load the graph");
+        showError(tabId ? "That tab no longer exists" : "Couldn't load the graph");
         setLoading(false);
         if (tabId) onExitTab();
         return;
@@ -183,18 +184,6 @@ export default function TreeCanvas({
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodesUrl, reloadToken, router]);
-
-  useEffect(() => {
-    if (!errorMsg) return;
-    const timer = setTimeout(() => setErrorMsg(null), 5000);
-    return () => clearTimeout(timer);
-  }, [errorMsg]);
-
-  useEffect(() => {
-    if (!infoMsg) return;
-    const timer = setTimeout(() => setInfoMsg(null), 5000);
-    return () => clearTimeout(timer);
-  }, [infoMsg]);
 
   const byId = useMemo(() => new Map(state.nodes.map((n) => [n.id, n])), [state.nodes]);
   const tabByNestedNodeId = useMemo(() => new Map(tabs.map((t) => [t.nestedNodeId, t])), [tabs]);
@@ -466,6 +455,24 @@ export default function TreeCanvas({
     setSelectedId((id) => (deleted.some((n) => n.id === id) ? null : id));
   }
 
+  // Gates React Flow's own delete path (Backspace/Delete on a selection) behind the same
+  // confirmation as the explicit Delete action, so keyboard deletion isn't a silent
+  // one-keypress data loss while every other delete path asks first. Resolving before RF
+  // touches its internal state means there's no optimistic removal to roll back on cancel.
+  // Edge-only deletions (no nodes involved) skip the prompt — links are low-stakes and
+  // already a single undoable click to remove.
+  const onBeforeDelete = useCallback(
+    async ({ nodes: toDelete }: { nodes: FlowNode[]; edges: Edge[] }) => {
+      if (toDelete.length === 0) return true;
+      const count = toDelete.length;
+      return confirm(count === 1 ? "Delete this node?" : `Delete ${count} nodes?`, "This can be undone with Ctrl/Cmd+Z.", {
+        danger: true,
+        confirmLabel: "Delete",
+      });
+    },
+    [confirm]
+  );
+
   function createNodeAt(x: number, y: number) {
     const node = blankNode(crypto.randomUUID());
     node.posX = x;
@@ -512,10 +519,14 @@ export default function TreeCanvas({
     history.run(duplicateNodeCommand(deps, source, tabId ?? undefined));
   }
 
-  function deleteNode(id: string) {
+  async function deleteNode(id: string) {
     const node = byId.get(id);
     if (!node) return;
-    if (!confirm("Delete this node? (Ctrl/Cmd+Z to undo)")) return;
+    const ok = await confirm("Delete this node?", "This can be undone with Ctrl/Cmd+Z.", {
+      danger: true,
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
     const incidentEdges = state.edges.filter((e) => e.nodeId === id || e.prerequisiteId === id);
     history.run(deleteNodeCommand(deps, node, incidentEdges, tabId ?? undefined));
     setSelectedId(null);
@@ -560,14 +571,14 @@ export default function TreeCanvas({
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-    setInfoMsg(`Exported ${state.nodes.length} node${state.nodes.length === 1 ? "" : "s"} to ${filename}`);
+    showInfo(`Exported ${state.nodes.length} node${state.nodes.length === 1 ? "" : "s"} to ${filename}`);
   }
 
   function runImport(text: string) {
     setImportOpen(false);
     const { nodes: importedNodes, edges: importedEdges } = parseMarkdown(text);
     if (importedNodes.length === 0) {
-      setErrorMsg("Import: no \"## \" node headings found in that document");
+      showError("Import: no \"## \" node headings found in that document");
       return;
     }
     const createCmds = importedNodes.map((n) => createNodeCommand(deps, n, tabId ?? undefined));
@@ -576,7 +587,7 @@ export default function TreeCanvas({
     const nextEdges = [...state.edges, ...importedEdges];
     const layoutCmd = buildAutoArrangeCommand(nextNodes, nextEdges);
     history.run(combineCommands([...createCmds, ...edgeCmds, ...(layoutCmd ? [layoutCmd] : [])]));
-    setInfoMsg(`Imported ${importedNodes.length} node${importedNodes.length === 1 ? "" : "s"}`);
+    showInfo(`Imported ${importedNodes.length} node${importedNodes.length === 1 ? "" : "s"}`);
   }
 
   function openLearnPrompt() {
@@ -587,8 +598,8 @@ export default function TreeCanvas({
   function copyLearnPrompt(subject: string) {
     setLearnPromptPos(null);
     navigator.clipboard.writeText(buildLearnPrompt(subject)).then(
-      () => setInfoMsg("Prompt copied — paste it into your AI, then Import the result here."),
-      () => setErrorMsg("Couldn't copy the prompt to your clipboard")
+      () => showInfo("Prompt copied — paste it into your AI, then Import the result here."),
+      () => showError("Couldn't copy the prompt to your clipboard")
     );
   }
 
@@ -637,7 +648,7 @@ export default function TreeCanvas({
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      setErrorMsg(`Group into tab: ${data.error ?? "could not create tab"}`);
+      showError(`Group into tab: ${data.error ?? "could not create tab"}`);
       return;
     }
     const { tab } = await res.json();
@@ -809,19 +820,8 @@ export default function TreeCanvas({
         </div>
       </div>
 
-      {errorMsg && (
-        <div className="animate-fade-in absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-danger-500/40 bg-surface-overlay px-3.5 py-2 text-[0.8125rem] text-danger-400">
-          <AlertTriangle size={15} className="shrink-0" />
-          {errorMsg}
-        </div>
-      )}
-
-      {infoMsg && (
-        <div className="animate-fade-in absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-good-500/40 bg-surface-overlay px-3.5 py-2 text-[0.8125rem] text-good-400">
-          <CheckCircle2 size={15} className="shrink-0" />
-          {infoMsg}
-        </div>
-      )}
+      <Toast error={errorMsg} info={infoMsg} />
+      {confirmDialog}
 
       {selectedIds.length >= 2 && (
         <div className="animate-fade-in absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-surface-overlay px-3 py-2 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]">
@@ -856,6 +856,7 @@ export default function TreeCanvas({
           setEdgeMenu({ x: e.clientX, y: e.clientY, nodeId: edge.target, prerequisiteId: edge.source });
         }}
         onNodesDelete={onNodesDelete}
+        onBeforeDelete={onBeforeDelete}
         onNodeDragStop={onNodeDragStop}
         onNodeClick={(_, node) => {
           if ((node.data as NodeCardData).ghost) return;
@@ -901,6 +902,21 @@ export default function TreeCanvas({
           }}
         />
       </ReactFlow>
+
+      {!loading && state.nodes.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="max-w-[280px] text-center">
+            <p className="text-[0.9375rem] font-medium text-ink-muted">
+              {tabId ? "This tab is empty" : "Nothing here yet"}
+            </p>
+            <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-ink-faint">
+              {tabId
+                ? "Add a node to start building this tab."
+                : "Add a node, or double-click anywhere on the canvas, to create your first goal."}
+            </p>
+          </div>
+        </div>
+      )}
 
       {contextMenu && (
         <Menu
