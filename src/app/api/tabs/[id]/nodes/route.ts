@@ -20,5 +20,33 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     }),
   ]);
 
-  return NextResponse.json({ tab, nodes, edges });
+  // One-hop ghosts: real edges that cross the tab boundary, plus the external node on
+  // the other end of each — shown read-only so members' outside context stays visible
+  // without leaving the tab. These are genuine Prerequisite rows against real node ids
+  // (the placeholder-substitution main graph does only applies to the main graph view).
+  const memberIds = nodes.map((n) => n.id);
+  const boundaryEdges =
+    memberIds.length === 0
+      ? []
+      : await db.prerequisite.findMany({
+          where: {
+            OR: [
+              { nodeId: { in: memberIds }, prerequisiteId: { notIn: memberIds } },
+              { prerequisiteId: { in: memberIds }, nodeId: { notIn: memberIds } },
+            ],
+          },
+          select: { id: true, nodeId: true, prerequisiteId: true },
+        });
+
+  const memberIdSet = new Set(memberIds);
+  const ghostNodeIds = new Set<string>();
+  for (const edge of boundaryEdges) {
+    if (!memberIdSet.has(edge.nodeId)) ghostNodeIds.add(edge.nodeId);
+    if (!memberIdSet.has(edge.prerequisiteId)) ghostNodeIds.add(edge.prerequisiteId);
+  }
+
+  const ghostNodes =
+    ghostNodeIds.size === 0 ? [] : await db.node.findMany({ where: { id: { in: Array.from(ghostNodeIds) } } });
+
+  return NextResponse.json({ tab, nodes, edges, ghostNodes, ghostEdges: boundaryEdges });
 }

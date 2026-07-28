@@ -112,6 +112,7 @@ export default function TreeCanvas({
 }: TreeCanvasProps) {
   const router = useRouter();
   const [state, setState] = useState<TreeState>({ nodes: [], edges: [] });
+  const [ghosts, setGhosts] = useState<TreeState>({ nodes: [], edges: [] });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -135,6 +136,7 @@ export default function TreeCanvas({
       }
       const data = await res.json();
       setState({ nodes: data.nodes, edges: data.edges });
+      setGhosts({ nodes: data.ghostNodes ?? [], edges: data.ghostEdges ?? [] });
       setLoading(false);
     })();
   }, [nodesUrl, reloadToken, router]);
@@ -225,42 +227,65 @@ export default function TreeCanvas({
   // (it sets it internally on click/marquee-select). Feeding our own selection state back in
   // here would make flowNodes depend on the very selection state that onSelectionChange below
   // produces from the resulting nodes — a cycle that free-runs as an infinite render loop.
-  const flowNodes: FlowNode<NodeCardData>[] = useMemo(
-    () =>
-      state.nodes.map((n) => {
-        const isTab = tabByNestedNodeId.has(n.id);
-        return {
-          id: n.id,
-          type: "achievement",
-          position: { x: n.posX, y: n.posY },
-          data: {
-            title: n.title,
-            category: n.category,
-            icon: n.icon,
-            status: computeStatus(n, state.edges, byId),
-            isTab,
-            onAddAbove: () => addLinkedNode(n, "above"),
-            onAddBelow: () => addLinkedNode(n, "below"),
-            onToggleComplete: isTab ? undefined : () => toggleComplete(n.id),
-            onRenameCommit: (title: string) => renameNode(n.id, title),
-          },
-        };
-      }),
+  const flowNodes: FlowNode<NodeCardData>[] = useMemo(() => {
+    const real = state.nodes.map((n) => {
+      const isTab = tabByNestedNodeId.has(n.id);
+      return {
+        id: n.id,
+        type: "achievement",
+        position: { x: n.posX, y: n.posY },
+        data: {
+          title: n.title,
+          category: n.category,
+          icon: n.icon,
+          status: computeStatus(n, state.edges, byId),
+          isTab,
+          onAddAbove: () => addLinkedNode(n, "above"),
+          onAddBelow: () => addLinkedNode(n, "below"),
+          onToggleComplete: isTab ? undefined : () => toggleComplete(n.id),
+          onRenameCommit: (title: string) => renameNode(n.id, title),
+        },
+      };
+    });
+    const ghostNodes: FlowNode<NodeCardData>[] = ghosts.nodes.map((n) => ({
+      id: n.id,
+      type: "achievement",
+      position: { x: n.posX, y: n.posY },
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      data: {
+        title: n.title,
+        category: n.category,
+        icon: n.icon,
+        status: n.completedAt ? "completed" : "available",
+        ghost: true,
+      },
+    }));
+    return [...real, ...ghostNodes];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.nodes, state.edges, byId, tabByNestedNodeId]
-  );
+  }, [state.nodes, state.edges, byId, tabByNestedNodeId, ghosts.nodes]);
 
-  const flowEdges: Edge[] = useMemo(
-    () =>
-      state.edges.map((e) => ({
-        id: e.id,
-        source: e.prerequisiteId,
-        target: e.nodeId,
-        animated: !byId.get(e.prerequisiteId)?.completedAt,
-        style: { stroke: byId.get(e.prerequisiteId)?.completedAt ? "oklch(58% 0.1 148)" : "oklch(39% 0.011 75)" },
-      })),
-    [state.edges, byId]
-  );
+  const flowEdges: Edge[] = useMemo(() => {
+    const real = state.edges.map((e) => ({
+      id: e.id,
+      source: e.prerequisiteId,
+      target: e.nodeId,
+      animated: !byId.get(e.prerequisiteId)?.completedAt,
+      style: { stroke: byId.get(e.prerequisiteId)?.completedAt ? "oklch(58% 0.1 148)" : "oklch(39% 0.011 75)" },
+    }));
+    const ghostEdges: Edge[] = ghosts.edges.map((e) => ({
+      id: e.id,
+      source: e.prerequisiteId,
+      target: e.nodeId,
+      selectable: false,
+      deletable: false,
+      reconnectable: false,
+      data: { ghost: true },
+      style: { stroke: "oklch(39% 0.011 75)", strokeDasharray: "4 4", opacity: 0.5 },
+    }));
+    return [...real, ...ghostEdges];
+  }, [state.edges, byId, ghosts.edges]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(flowNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(flowEdges);
@@ -338,6 +363,7 @@ export default function TreeCanvas({
 
   function onNodeContextMenu(e: React.MouseEvent, node: FlowNode) {
     e.preventDefault();
+    if ((node.data as NodeCardData).ghost) return;
     setContextMenu({ x: e.clientX, y: e.clientY, nodeId: node.id });
   }
 
@@ -531,10 +557,16 @@ export default function TreeCanvas({
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onEdgesDelete={onEdgesDelete}
-        onEdgeClick={(_, edge) => history.run(removeEdgeCommand(deps, edge.target, edge.source))}
+        onEdgeClick={(_, edge) => {
+          if (edge.data?.ghost) return;
+          history.run(removeEdgeCommand(deps, edge.target, edge.source));
+        }}
         onNodesDelete={onNodesDelete}
         onNodeDragStop={onNodeDragStop}
-        onNodeClick={(_, node) => setSelectedId(node.id)}
+        onNodeClick={(_, node) => {
+          if ((node.data as NodeCardData).ghost) return;
+          setSelectedId(node.id);
+        }}
         onNodeContextMenu={onNodeContextMenu}
         onPaneContextMenu={onPaneContextMenu}
         onPaneClick={() => setSelectedId(null)}

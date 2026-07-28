@@ -14,6 +14,7 @@ export type NodeCardData = {
   icon: string;
   status: NodeStatus;
   isTab?: boolean;
+  ghost?: boolean;
   onAddAbove?: () => void;
   onAddBelow?: () => void;
   onToggleComplete?: () => void;
@@ -74,7 +75,7 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
   }
 
   return (
-    <div className="group relative animate-node-enter">
+    <div className={`group relative animate-node-enter ${data.ghost ? "cursor-default" : ""}`}>
       {data.onAddAbove && (
         <IconButton
           label="Add prerequisite above"
@@ -102,9 +103,9 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
       )}
 
       <div
-        className={`relative w-fit min-w-[96px] max-w-[224px] rounded-md border-[1.5px] px-3 py-2 text-[0.8125rem] transition-colors duration-150 ${STATUS_STYLES[data.status]} ${
-          selected ? "ring-2 ring-accent-400 ring-offset-2 ring-offset-surface" : ""
-        }`}
+        className={`relative w-fit min-w-[96px] max-w-[224px] rounded-md border-[1.5px] px-3 py-2 text-[0.8125rem] transition-colors duration-150 ${
+          data.ghost ? "border-dashed border-border bg-transparent text-ink-faint opacity-50" : STATUS_STYLES[data.status]
+        } ${selected ? "ring-2 ring-accent-400 ring-offset-2 ring-offset-surface" : ""}`}
       >
         {rippling && (
           <span
