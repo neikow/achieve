@@ -6,7 +6,7 @@ import { areAllPrerequisitesComplete, recomputeTabCompletion } from "@/lib/graph
 import { NODE_ICON_KEYS } from "@/app/tree/nodeIcons";
 
 const updateSchema = z.object({
-  title: z.string().trim().min(1).max(200).optional(),
+  title: z.string().trim().max(200).optional(),
   notes: z.string().max(50000).optional(),
   category: z.string().max(100).optional(),
   dueDate: z.string().datetime().nullish(),

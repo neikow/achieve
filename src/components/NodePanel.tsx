@@ -100,7 +100,14 @@ export default function NodePanel({
         </IconButton>
       </div>
 
-      <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} wrapperClassName="mb-3" />
+      <TextField
+        label="Title"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        wrapperClassName="mb-3"
+        placeholder="Untitled"
+        autoFocus={node.title === ""}
+      />
 
       <div className="mb-3 flex gap-2">
         <IconPicker label="Icon" value={icon} onChange={setIcon} wrapperClassName="w-20" />

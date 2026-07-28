@@ -6,7 +6,7 @@ import { NODE_ICON_KEYS } from "@/app/tree/nodeIcons";
 
 const createSchema = z.object({
   id: z.string().min(1).max(64).optional(),
-  title: z.string().trim().min(1).max(200),
+  title: z.string().trim().max(200),
   notes: z.string().max(50000).optional().default(""),
   category: z.string().max(100).optional().default(""),
   dueDate: z.string().datetime().nullish(),

@@ -73,7 +73,7 @@ function blankNode(id: string): ApiNode {
   return {
     id,
     userId: "",
-    title: "New node",
+    title: "",
     notes: "",
     category: "",
     dueDate: null,
@@ -375,6 +375,7 @@ export default function TreeCanvas({
     node.posX = x;
     node.posY = y;
     history.run(createNodeCommand(deps, node, tabId ?? undefined));
+    setSelectedId(node.id);
   }
 
   function addNode() {
