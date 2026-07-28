@@ -20,7 +20,7 @@ const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextFiel
       <input
         ref={ref}
         id={inputId}
-        className={`w-full rounded-md border border-border bg-surface-raised px-3 py-1.5 text-ink placeholder-ink-faint transition-colors duration-150 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500/40 ${className}`}
+        className={`h-[34px] w-full rounded-md border border-border bg-surface-raised px-3 text-ink placeholder-ink-faint transition-colors duration-150 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500/40 ${className}`}
         {...props}
       />
     </div>
