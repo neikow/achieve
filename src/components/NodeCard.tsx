@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Handle, Position } from "@xyflow/react";
-import { Plus, Check } from "lucide-react";
+import { Plus, Check, Clock } from "lucide-react";
 import type { NodeStatus } from "@/app/tree/types";
 import { categoryColor } from "@/app/tree/categoryColor";
 import { getNodeIcon } from "@/app/tree/nodeIcons";
@@ -16,10 +16,17 @@ export type NodeCardData = {
   isTab?: boolean;
   ghost?: boolean;
   dimmed?: boolean;
+  dueLabel?: string;
+  dueUrgent?: "overdue" | "soon";
   onAddAbove?: () => void;
   onAddBelow?: () => void;
   onToggleComplete?: () => void;
   onRenameCommit?: (title: string) => void;
+};
+
+const DUE_BADGE_STYLES: Record<"overdue" | "soon", string> = {
+  overdue: "text-danger-400",
+  soon: "text-accent-400",
 };
 
 const STATUS_STYLES: Record<NodeStatus, string> = {
@@ -186,6 +193,13 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
               aria-hidden
             />
             <span className="truncate uppercase tracking-wide">{data.category}</span>
+          </div>
+        )}
+
+        {data.dueLabel && data.dueUrgent && (
+          <div className={`mt-1.5 flex items-center gap-1 text-[11px] font-medium ${DUE_BADGE_STYLES[data.dueUrgent]}`}>
+            <Clock size={11} className="shrink-0" />
+            {data.dueLabel}
           </div>
         )}
 

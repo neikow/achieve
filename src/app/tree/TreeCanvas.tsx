@@ -35,6 +35,7 @@ import {
   GraduationCap,
   Keyboard,
   Pencil,
+  Clock,
 } from "lucide-react";
 import NodeCard, { type NodeCardData } from "@/components/NodeCard";
 import NodePanel from "@/components/NodePanel";
@@ -69,6 +70,7 @@ import { useCompletionSound } from "./useCompletionSound";
 import { isSelectionGroupable } from "@/lib/groupSelection";
 import { exportToMarkdown, parseMarkdown } from "./markdown";
 import { buildLearnPrompt } from "./learnPrompt";
+import { computeDueUrgency, formatDueLabel } from "./dueStatus";
 
 const nodeTypes = { achievement: NodeCard };
 const LINKED_NODE_OFFSET_Y = 160;
@@ -144,6 +146,7 @@ export default function TreeCanvas({
   const [searchQuery, setSearchQuery] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [dueFilterActive, setDueFilterActive] = useState(false);
   const [bulkEditAnchor, setBulkEditAnchor] = useState<{ x: number; bottom: number } | null>(null);
   const [learnPromptPos, setLearnPromptPos] = useState<{ x: number; y: number } | null>(null);
   const rfInstance = useRef<ReactFlowInstance<FlowNode<NodeCardData>, Edge> | null>(null);
@@ -324,13 +327,26 @@ export default function TreeCanvas({
 
   const searchMatchIds = useMemo(() => (searchMatches ? new Set(searchMatches.map((n) => n.id)) : null), [searchMatches]);
 
+  // Overdue/due-soon count for the toolbar badge — independent of any active filter, so
+  // it always reflects the true count regardless of what's currently dimmed.
+  const dueSoonCount = useMemo(() => {
+    const now = new Date();
+    return state.nodes.filter((n) => {
+      const urgency = computeDueUrgency(n.dueDate, n.completedAt, now);
+      return urgency === "overdue" || urgency === "soon";
+    }).length;
+  }, [state.nodes]);
+
   // Deliberately NOT derived from selectedId/selectedIds: React Flow owns `.selected` itself
   // (it sets it internally on click/marquee-select). Feeding our own selection state back in
   // here would make flowNodes depend on the very selection state that onSelectionChange below
   // produces from the resulting nodes — a cycle that free-runs as an infinite render loop.
   const flowNodes: FlowNode<NodeCardData>[] = useMemo(() => {
+    const now = new Date();
     const real = state.nodes.map((n) => {
       const isTab = tabByNestedNodeId.has(n.id);
+      const dueUrgency = computeDueUrgency(n.dueDate, n.completedAt, now);
+      const dueUrgent = dueUrgency === "overdue" || dueUrgency === "soon";
       return {
         id: n.id,
         type: "achievement",
@@ -344,7 +360,10 @@ export default function TreeCanvas({
           icon: n.icon,
           status: computeStatus(n, state.edges, byId),
           isTab,
-          dimmed: searchMatchIds !== null && !searchMatchIds.has(n.id),
+          dimmed:
+            (searchMatchIds !== null && !searchMatchIds.has(n.id)) || (dueFilterActive && !dueUrgent),
+          dueLabel: dueUrgent && n.dueDate ? formatDueLabel(n.dueDate, now) : undefined,
+          dueUrgent: dueUrgent ? (dueUrgency as "overdue" | "soon") : undefined,
           onAddAbove: () => addLinkedNode(n, "above"),
           onAddBelow: () => addLinkedNode(n, "below"),
           onToggleComplete: isTab ? undefined : () => toggleComplete(n.id),
@@ -369,7 +388,7 @@ export default function TreeCanvas({
     }));
     return [...real, ...ghostNodes];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.nodes, state.edges, byId, tabByNestedNodeId, ghosts.nodes, searchMatchIds]);
+  }, [state.nodes, state.edges, byId, tabByNestedNodeId, ghosts.nodes, searchMatchIds, dueFilterActive]);
 
   const flowEdges: Edge[] = useMemo(() => {
     const real = state.edges.map((e) => ({
@@ -738,6 +757,29 @@ export default function TreeCanvas({
         </div>
 
         <div className="flex items-center gap-1 rounded-md border border-border bg-surface-raised p-1">
+          {(dueSoonCount > 0 || dueFilterActive) && (
+            <>
+              <Button
+                variant={dueFilterActive ? "primary" : "ghost"}
+                size="sm"
+                onClick={() => setDueFilterActive((v) => !v)}
+                title={dueFilterActive ? "Showing only overdue/due-soon nodes" : "Show only overdue/due-soon nodes"}
+              >
+                <Clock size={15} />
+                Due
+                {dueSoonCount > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                      dueFilterActive ? "bg-accent-ink text-accent-400" : "bg-danger-500/20 text-danger-400"
+                    }`}
+                  >
+                    {dueSoonCount}
+                  </span>
+                )}
+              </Button>
+              <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+            </>
+          )}
           <Button ref={searchButtonRef} variant="ghost" size="sm" onClick={openSearch} title="Search nodes (Ctrl/Cmd+F)">
             <Search size={15} />
             Search
