@@ -15,6 +15,7 @@ export type NodeCardData = {
   status: NodeStatus;
   isTab?: boolean;
   ghost?: boolean;
+  dimmed?: boolean;
   onAddAbove?: () => void;
   onAddBelow?: () => void;
   onToggleComplete?: () => void;
@@ -75,7 +76,9 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
   }
 
   return (
-    <div className={`group relative animate-node-enter ${data.ghost ? "cursor-default" : ""}`}>
+    <div
+      className={`group relative animate-node-enter transition-opacity duration-150 ${data.ghost ? "cursor-default" : ""} ${data.dimmed ? "opacity-25" : ""}`}
+    >
       {data.onAddAbove && (
         <IconButton
           label="Add prerequisite above"
@@ -96,7 +99,7 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
             aria-hidden
           />
           <div
-            className={`absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-md border-[1.5px] ${STATUS_STYLES[data.status]}`}
+            className={`absolute inset-0 translate-x-0.75 translate-y-0.75 rounded-md border-[1.5px] ${STATUS_STYLES[data.status]}`}
             aria-hidden
           />
         </>

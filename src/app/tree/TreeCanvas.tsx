@@ -33,6 +33,8 @@ import {
   Download,
   Upload,
   GraduationCap,
+  Keyboard,
+  Pencil,
 } from "lucide-react";
 import NodeCard, { type NodeCardData } from "@/components/NodeCard";
 import NodePanel from "@/components/NodePanel";
@@ -42,6 +44,9 @@ import Menu, { type MenuItem } from "@/components/ui/Menu";
 import TextPromptPopover from "@/components/ui/TextPromptPopover";
 import ImportPopover from "@/components/ui/ImportPopover";
 import SearchPopover from "@/components/ui/SearchPopover";
+import ShortcutsPopover from "@/components/ui/ShortcutsPopover";
+import BulkEditPopover from "@/components/ui/BulkEditPopover";
+import { normalizeTags } from "@/lib/tags";
 import type { ApiNode, ApiEdge, ApiTab, NodeStatus } from "./types";
 import {
   createNodeCommand,
@@ -56,6 +61,7 @@ import {
   type TreeState,
   type CommandDeps,
   type NodeFieldPatch,
+  type Command,
 } from "./commands";
 import { useTreeHistory } from "./useTreeHistory";
 import { computeLayout, NODE_WIDTH, NODE_HEIGHT } from "./dagreLayout";
@@ -135,10 +141,13 @@ export default function TreeCanvas({
   const [searchAnchor, setSearchAnchor] = useState<{ x: number; y: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [importOpen, setImportOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [bulkEditAnchor, setBulkEditAnchor] = useState<{ x: number; bottom: number } | null>(null);
   const [learnPromptPos, setLearnPromptPos] = useState<{ x: number; y: number } | null>(null);
   const rfInstance = useRef<ReactFlowInstance<FlowNode<NodeCardData>, Edge> | null>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const learnButtonRef = useRef<HTMLButtonElement>(null);
+  const bulkEditButtonRef = useRef<HTMLButtonElement>(null);
   const history = useTreeHistory();
   const playCompleteSound = useCompletionSound();
 
@@ -298,6 +307,21 @@ export default function TreeCanvas({
     setSelectedId(newNode.id);
   }
 
+  // Drives both the search popover's result list (below) and, via matchIds, dimming
+  // every non-matching node directly on the canvas — the same query does both jobs.
+  const searchMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return null;
+    return state.nodes.filter(
+      (n) =>
+        n.title.toLowerCase().includes(q) ||
+        n.category.toLowerCase().includes(q) ||
+        n.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  }, [state.nodes, searchQuery]);
+
+  const searchMatchIds = useMemo(() => (searchMatches ? new Set(searchMatches.map((n) => n.id)) : null), [searchMatches]);
+
   // Deliberately NOT derived from selectedId/selectedIds: React Flow owns `.selected` itself
   // (it sets it internally on click/marquee-select). Feeding our own selection state back in
   // here would make flowNodes depend on the very selection state that onSelectionChange below
@@ -318,6 +342,7 @@ export default function TreeCanvas({
           icon: n.icon,
           status: computeStatus(n, state.edges, byId),
           isTab,
+          dimmed: searchMatchIds !== null && !searchMatchIds.has(n.id),
           onAddAbove: () => addLinkedNode(n, "above"),
           onAddBelow: () => addLinkedNode(n, "below"),
           onToggleComplete: isTab ? undefined : () => toggleComplete(n.id),
@@ -342,7 +367,7 @@ export default function TreeCanvas({
     }));
     return [...real, ...ghostNodes];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.nodes, state.edges, byId, tabByNestedNodeId, ghosts.nodes]);
+  }, [state.nodes, state.edges, byId, tabByNestedNodeId, ghosts.nodes, searchMatchIds]);
 
   const flowEdges: Edge[] = useMemo(() => {
     const real = state.edges.map((e) => ({
@@ -482,19 +507,10 @@ export default function TreeCanvas({
 
   const graphTitle = tabId ? (tabs.find((t) => t.id === tabId)?.name ?? "Tab") : "Main graph";
 
-  const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return state.nodes
-      .filter(
-        (n) =>
-          n.title.toLowerCase().includes(q) ||
-          n.category.toLowerCase().includes(q) ||
-          n.tags.some((t) => t.toLowerCase().includes(q))
-      )
-      .slice(0, 8)
-      .map((n) => ({ id: n.id, title: n.title, category: n.category, tags: n.tags, icon: n.icon }));
-  }, [state.nodes, searchQuery]);
+  const searchResults = useMemo(
+    () => (searchMatches ?? []).slice(0, 8).map((n) => ({ id: n.id, title: n.title, category: n.category, tags: n.tags, icon: n.icon })),
+    [searchMatches]
+  );
 
   function openSearch() {
     const rect = searchButtonRef.current?.getBoundingClientRect();
@@ -565,6 +581,32 @@ export default function TreeCanvas({
     setGroupPrompt(pos ?? { x: window.innerWidth / 2 - 120, y: 120 });
   }
 
+  function openBulkEdit() {
+    const rect = bulkEditButtonRef.current?.getBoundingClientRect();
+    setBulkEditAnchor(rect ? { x: rect.left, bottom: window.innerHeight - rect.top + 8 } : { x: 16, bottom: 80 });
+  }
+
+  // Category is set on every selected node (blank = leave unchanged); tags are unioned
+  // onto each node's existing tags rather than replacing them, since a bulk "replace"
+  // would wipe out whatever per-node tags already differed.
+  function applyBulkEdit(patch: { category?: string; addTags: string[] }) {
+    setBulkEditAnchor(null);
+    const cmds = selectedIds
+      .map((id) => {
+        const current = byId.get(id);
+        if (!current) return null;
+        const fieldPatch: NodeFieldPatch = {};
+        if (patch.category !== undefined) fieldPatch.category = patch.category;
+        if (patch.addTags.length > 0) fieldPatch.tags = normalizeTags([...current.tags, ...patch.addTags]);
+        const { prev, next } = buildFieldPatchDiff(current, fieldPatch);
+        if (Object.keys(next).length === 0) return null;
+        return updateNodeCommand(deps, id, prev, next);
+      })
+      .filter((cmd): cmd is Command => cmd !== null);
+    if (cmds.length === 0) return;
+    history.run(cmds.length === 1 ? cmds[0] : combineCommands(cmds));
+  }
+
   async function submitGroup(name: string) {
     setGroupPrompt(null);
     const res = await fetch("/api/tabs", {
@@ -593,6 +635,9 @@ export default function TreeCanvas({
       } else if (mod && e.key.toLowerCase() === "f") {
         e.preventDefault();
         openSearch();
+      } else if (!mod && e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen(true);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -708,6 +753,14 @@ export default function TreeCanvas({
             <Download size={15} />
             Export
           </Button>
+          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+          <IconButton
+            label="Keyboard shortcuts (?)"
+            onClick={() => setShortcutsOpen(true)}
+            className="h-6 w-6 text-ink-muted hover:bg-surface-overlay hover:text-ink"
+          >
+            <Keyboard size={15} />
+          </IconButton>
         </div>
       </div>
 
@@ -728,6 +781,10 @@ export default function TreeCanvas({
       {selectedIds.length >= 2 && (
         <div className="animate-fade-in absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-surface-overlay px-3 py-2 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]">
           <span className="text-[0.8125rem] text-ink-muted">{selectedIds.length} selected</span>
+          <Button ref={bulkEditButtonRef} variant="secondary" size="sm" onClick={openBulkEdit}>
+            <Pencil size={14} />
+            Edit
+          </Button>
           <Button
             variant="primary"
             size="sm"
@@ -850,7 +907,10 @@ export default function TreeCanvas({
           onQueryChange={setSearchQuery}
           results={searchResults}
           onSelect={selectSearchResult}
-          onClose={() => setSearchAnchor(null)}
+          onClose={() => {
+            setSearchAnchor(null);
+            setSearchQuery("");
+          }}
         />
       )}
 
@@ -867,6 +927,20 @@ export default function TreeCanvas({
       )}
 
       {importOpen && <ImportPopover onConfirm={runImport} onCancel={() => setImportOpen(false)} />}
+
+      {shortcutsOpen && <ShortcutsPopover onClose={() => setShortcutsOpen(false)} />}
+
+      {bulkEditAnchor && (
+        <BulkEditPopover
+          x={bulkEditAnchor.x}
+          bottom={bulkEditAnchor.bottom}
+          count={selectedIds.length}
+          existingCategories={existingCategories}
+          existingTags={existingTags}
+          onApply={applyBulkEdit}
+          onCancel={() => setBulkEditAnchor(null)}
+        />
+      )}
 
       {selectedNode && selectedStatus && (
         <NodePanel
