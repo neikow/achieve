@@ -13,7 +13,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
       ref={ref}
       aria-label={label}
       title={label}
-      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-sm leading-none transition-colors duration-150 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 ${className}`}
+      className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-sm leading-none transition-colors duration-150 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 ${className}`}
       {...props}
     />
   );

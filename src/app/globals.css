@@ -32,6 +32,12 @@
 
   --font-sans: var(--font-archivo);
   --font-mono: var(--font-jetbrains-mono);
+
+  /* Tightened corner radius scale — the app reads squarer / less rounded overall. */
+  --radius-sm: 0.125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
 }
 
 :root {
