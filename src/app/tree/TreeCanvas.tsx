@@ -193,6 +193,8 @@ export default function TreeCanvas({
     const newNode = {
       ...blankNode(crypto.randomUUID()),
       userId: source.userId,
+      icon: source.icon,
+      category: source.category,
       posX: source.posX,
       posY: source.posY + (direction === "above" ? -LINKED_NODE_OFFSET_Y : LINKED_NODE_OFFSET_Y),
     };
