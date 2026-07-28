@@ -59,6 +59,7 @@ const nodeTypes = { achievement: NodeCard };
 const LINKED_NODE_OFFSET_Y = 160;
 
 type ContextMenuState = { x: number; y: number; nodeId?: string; flowPos?: { x: number; y: number } };
+type EdgeMenuState = { x: number; y: number; nodeId: string; prerequisiteId: string };
 
 function computeStatus(node: ApiNode, edges: ApiEdge[], byId: Map<string, ApiNode>): NodeStatus {
   if (node.completedAt) return "completed";
@@ -118,6 +119,7 @@ export default function TreeCanvas({
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [edgeMenu, setEdgeMenu] = useState<EdgeMenuState | null>(null);
   const [groupPrompt, setGroupPrompt] = useState<{ x: number; y: number } | null>(null);
   const rfInstance = useRef<ReactFlowInstance<FlowNode<NodeCardData>, Edge> | null>(null);
   const history = useTreeHistory();
@@ -223,6 +225,37 @@ export default function TreeCanvas({
       zoom: rfInstance.current.getZoom(),
       duration: 400,
     });
+  }
+
+  function insertNodeOnEdge(nodeId: string, prerequisiteId: string) {
+    const node = byId.get(nodeId);
+    const prerequisite = byId.get(prerequisiteId);
+    if (!node || !prerequisite) return;
+
+    const newNode = {
+      ...blankNode(crypto.randomUUID()),
+      userId: node.userId,
+      icon: prerequisite.icon,
+      category: prerequisite.category,
+      posX: (node.posX + prerequisite.posX) / 2,
+      posY: (node.posY + prerequisite.posY) / 2,
+    };
+
+    const removeCmd = removeEdgeCommand(deps, nodeId, prerequisiteId);
+    const createCmd = createNodeCommand(deps, newNode, tabId ?? undefined);
+    const edgeCmd1 = addEdgeCommand(deps, newNode.id, prerequisiteId);
+    const edgeCmd2 = addEdgeCommand(deps, nodeId, newNode.id);
+
+    const nextNodes = [...state.nodes, newNode];
+    const nextEdges = [
+      ...state.edges.filter((e) => !(e.nodeId === nodeId && e.prerequisiteId === prerequisiteId)),
+      { id: `${newNode.id}:${prerequisiteId}`, nodeId: newNode.id, prerequisiteId },
+      { id: `${nodeId}:${newNode.id}`, nodeId, prerequisiteId: newNode.id },
+    ];
+    const layoutCmd = buildAutoArrangeCommand(nextNodes, nextEdges);
+
+    history.run(combineCommands([removeCmd, createCmd, edgeCmd1, edgeCmd2, ...(layoutCmd ? [layoutCmd] : [])]));
+    setSelectedId(newNode.id);
   }
 
   // Deliberately NOT derived from selectedId/selectedIds: React Flow owns `.selected` itself
@@ -559,9 +592,9 @@ export default function TreeCanvas({
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onEdgesDelete={onEdgesDelete}
-        onEdgeClick={(_, edge) => {
+        onEdgeClick={(e, edge) => {
           if (edge.data?.ghost) return;
-          history.run(removeEdgeCommand(deps, edge.target, edge.source));
+          setEdgeMenu({ x: e.clientX, y: e.clientY, nodeId: edge.target, prerequisiteId: edge.source });
         }}
         onNodesDelete={onNodesDelete}
         onNodeDragStop={onNodeDragStop}
@@ -616,6 +649,27 @@ export default function TreeCanvas({
           y={contextMenu.y}
           onClose={() => setContextMenu(null)}
           items={contextMenu.nodeId ? nodeContextMenuItems : canvasContextMenuItems}
+        />
+      )}
+
+      {edgeMenu && (
+        <Menu
+          x={edgeMenu.x}
+          y={edgeMenu.y}
+          onClose={() => setEdgeMenu(null)}
+          items={[
+            {
+              label: "Insert node in between",
+              icon: Plus,
+              onClick: () => insertNodeOnEdge(edgeMenu.nodeId, edgeMenu.prerequisiteId),
+            },
+            {
+              label: "Delete link",
+              icon: Trash2,
+              variant: "danger",
+              onClick: () => history.run(removeEdgeCommand(deps, edgeMenu.nodeId, edgeMenu.prerequisiteId)),
+            },
+          ]}
         />
       )}
 
