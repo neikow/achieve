@@ -22,6 +22,7 @@ function makeNode(overrides: Partial<ApiNode> = {}): ApiNode {
     title: "Node",
     notes: "",
     category: "",
+    tags: [],
     dueDate: null,
     icon: "",
     posX: 0,

@@ -3,12 +3,14 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { NODE_ICON_KEYS } from "@/app/tree/nodeIcons";
+import { serializeTags, withParsedTags } from "@/lib/tags";
 
 const createSchema = z.object({
   id: z.string().min(1).max(64).optional(),
   title: z.string().trim().max(200),
   notes: z.string().max(50000).optional().default(""),
   category: z.string().max(100).optional().default(""),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).optional().default([]),
   dueDate: z.string().datetime().nullish(),
   icon: z
     .string()
@@ -63,7 +65,7 @@ export async function GET() {
     edges.push({ id: edge.id, nodeId, prerequisiteId });
   }
 
-  return NextResponse.json({ nodes, edges });
+  return NextResponse.json({ nodes: nodes.map(withParsedTags), edges });
 }
 
 export async function POST(req: NextRequest) {
@@ -74,7 +76,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { dueDate, id, tabId, ...rest } = parsed.data;
+  const { dueDate, id, tabId, tags, ...rest } = parsed.data;
 
   if (tabId) {
     const tab = await db.tab.findUnique({ where: { id: tabId } });
@@ -88,10 +90,11 @@ export async function POST(req: NextRequest) {
       ...rest,
       ...(id ? { id } : {}),
       userId: session.userId,
+      tags: serializeTags(tags),
       dueDate: dueDate ? new Date(dueDate) : null,
       ...(tabId ? { memberOfTabId: tabId } : {}),
     },
   });
 
-  return NextResponse.json({ node }, { status: 201 });
+  return NextResponse.json({ node: withParsedTags(node) }, { status: 201 });
 }

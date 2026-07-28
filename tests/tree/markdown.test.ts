@@ -7,6 +7,7 @@ function makeNode(overrides: Partial<ApiNode> & { id: string; title: string }): 
     userId: "u1",
     notes: "",
     category: "",
+    tags: [],
     dueDate: null,
     icon: "",
     posX: 0,
@@ -24,6 +25,7 @@ describe("parseMarkdown", () => {
 
 ## Install toolchain
 - category: Setup
+- tags: rust, setup
 - icon: wrench
 - status: done
 
@@ -37,11 +39,13 @@ Grab rustup from the website.
     expect(nodes).toHaveLength(2);
     expect(nodes[0].title).toBe("Install toolchain");
     expect(nodes[0].category).toBe("Setup");
+    expect(nodes[0].tags).toEqual(["rust", "setup"]);
     expect(nodes[0].icon).toBe("wrench");
     expect(nodes[0].completedAt).not.toBeNull();
     expect(nodes[0].notes).toContain("Grab rustup from the website.");
 
     expect(nodes[1].title).toBe("Learn ownership");
+    expect(nodes[1].tags).toEqual([]);
     expect(nodes[1].completedAt).toBeNull();
   });
 
@@ -90,8 +94,15 @@ Grab rustup from the website.
 });
 
 describe("exportToMarkdown", () => {
-  it("round-trips title, category, icon, status and requires through parseMarkdown", () => {
-    const a = makeNode({ id: "a", title: "Install toolchain", category: "Setup", icon: "wrench", completedAt: "2026-01-02T00:00:00.000Z" });
+  it("round-trips title, category, tags, icon, status and requires through parseMarkdown", () => {
+    const a = makeNode({
+      id: "a",
+      title: "Install toolchain",
+      category: "Setup",
+      tags: ["rust", "setup"],
+      icon: "wrench",
+      completedAt: "2026-01-02T00:00:00.000Z",
+    });
     const b = makeNode({ id: "b", title: "Learn ownership", category: "Fundamentals" });
     const edges: ApiEdge[] = [{ id: "b:a", nodeId: "b", prerequisiteId: "a" }];
 
@@ -100,8 +111,10 @@ describe("exportToMarkdown", () => {
 
     expect(parsed.nodes.map((n) => n.title)).toEqual(["Install toolchain", "Learn ownership"]);
     expect(parsed.nodes[0].category).toBe("Setup");
+    expect(parsed.nodes[0].tags).toEqual(["rust", "setup"]);
     expect(parsed.nodes[0].icon).toBe("wrench");
     expect(parsed.nodes[0].completedAt).not.toBeNull();
+    expect(parsed.nodes[1].tags).toEqual([]);
     expect(parsed.nodes[1].completedAt).toBeNull();
 
     const byTitle = new Map(parsed.nodes.map((n) => [n.title, n.id]));

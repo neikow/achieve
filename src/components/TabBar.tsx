@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { Pin, PinOff, ChevronDown, Layers } from "lucide-react";
+import { useRef, useState } from "react";
+import { Pin, PinOff, ChevronDown, Layers, Plus } from "lucide-react";
 import type { ApiTab } from "@/app/tree/types";
 import Menu, { type MenuItem } from "@/components/ui/Menu";
 import TextPromptPopover from "@/components/ui/TextPromptPopover";
+import IconButton from "@/components/ui/IconButton";
 
 type Props = {
   tabs: ApiTab[];
@@ -14,6 +15,7 @@ type Props = {
   onTogglePin: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onUngroup: (id: string) => void;
+  onCreateTab: (name: string) => void;
 };
 
 type TabMenuState = { x: number; y: number; tab: ApiTab } | null;
@@ -27,10 +29,13 @@ export default function TabBar({
   onTogglePin,
   onRename,
   onUngroup,
+  onCreateTab,
 }: Props) {
   const [tabMenu, setTabMenu] = useState<TabMenuState>(null);
   const [renamePrompt, setRenamePrompt] = useState<RenameState>(null);
+  const [createPrompt, setCreatePrompt] = useState<{ x: number; y: number } | null>(null);
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const createButtonRef = useRef<HTMLButtonElement>(null);
 
   const pinned = tabs.filter((t) => t.pinned);
   const unpinned = tabs.filter((t) => !t.pinned);
@@ -126,7 +131,34 @@ export default function TabBar({
         </div>
       )}
 
+      <IconButton
+        ref={createButtonRef}
+        label="New tab"
+        onClick={() => {
+          const rect = createButtonRef.current?.getBoundingClientRect();
+          setCreatePrompt(rect ? { x: rect.left, y: rect.bottom + 6 } : { x: 16, y: 56 });
+        }}
+        className="text-ink-faint hover:bg-surface-overlay hover:text-ink"
+      >
+        <Plus size={13} />
+      </IconButton>
+
       {tabMenu && <Menu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems} onClose={() => setTabMenu(null)} />}
+
+      {createPrompt && (
+        <TextPromptPopover
+          x={createPrompt.x}
+          y={createPrompt.y}
+          title="New tab"
+          placeholder="Subject name"
+          confirmLabel="Create"
+          onConfirm={(value) => {
+            onCreateTab(value);
+            setCreatePrompt(null);
+          }}
+          onCancel={() => setCreatePrompt(null)}
+        />
+      )}
 
       {renamePrompt && (
         <TextPromptPopover

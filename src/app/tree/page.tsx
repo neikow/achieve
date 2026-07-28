@@ -57,6 +57,18 @@ export default function TreePage() {
     await loadTabs();
   }
 
+  async function createTab(name: string) {
+    const res = await fetch("/api/tabs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, nodeIds: [] }),
+    });
+    if (!res.ok) return;
+    const { tab } = await res.json();
+    await loadTabs();
+    setViewingTabId(tab.id);
+  }
+
   async function ungroupTab(id: string) {
     if (!confirm("Ungroup this tab? Its nodes return to the surrounding graph.")) return;
     const res = await fetch(`/api/tabs/${id}`, { method: "DELETE" });
@@ -80,6 +92,7 @@ export default function TreePage() {
           onTogglePin={togglePin}
           onRename={renameTab}
           onUngroup={ungroupTab}
+          onCreateTab={createTab}
         />
 
         <IconButton

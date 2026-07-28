@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { withParsedTags } from "@/lib/tags";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -48,5 +49,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const ghostNodes =
     ghostNodeIds.size === 0 ? [] : await db.node.findMany({ where: { id: { in: Array.from(ghostNodeIds) } } });
 
-  return NextResponse.json({ tab, nodes, edges, ghostNodes, ghostEdges: boundaryEdges });
+  return NextResponse.json({
+    tab,
+    nodes: nodes.map(withParsedTags),
+    edges,
+    ghostNodes: ghostNodes.map(withParsedTags),
+    ghostEdges: boundaryEdges,
+  });
 }

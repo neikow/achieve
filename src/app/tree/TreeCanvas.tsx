@@ -85,6 +85,7 @@ function blankNode(id: string): ApiNode {
     title: "",
     notes: "",
     category: "",
+    tags: [],
     dueDate: null,
     icon: "",
     posX: 0,
@@ -152,11 +153,21 @@ export default function TreeCanvas({
         router.push("/login");
         return;
       }
+      if (!res.ok) {
+        // Most commonly: this tab was deleted (elsewhere, or by deleting its placeholder
+        // node) since the tab bar's list was last refreshed. Bounce back to the main graph
+        // instead of rendering a broken view off a 404 body.
+        setErrorMsg(tabId ? "That tab no longer exists" : "Couldn't load the graph");
+        setLoading(false);
+        if (tabId) onExitTab();
+        return;
+      }
       const data = await res.json();
       setState({ nodes: data.nodes, edges: data.edges });
       setGhosts({ nodes: data.ghostNodes ?? [], edges: data.ghostEdges ?? [] });
       setLoading(false);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodesUrl, reloadToken, router]);
 
   useEffect(() => {
@@ -176,6 +187,11 @@ export default function TreeCanvas({
 
   const existingCategories = useMemo(
     () => Array.from(new Set(state.nodes.map((n) => n.category).filter(Boolean))).sort(),
+    [state.nodes]
+  );
+
+  const existingTags = useMemo(
+    () => Array.from(new Set(state.nodes.flatMap((n) => n.tags))).sort(),
     [state.nodes]
   );
 
@@ -219,6 +235,7 @@ export default function TreeCanvas({
       userId: source.userId,
       icon: source.icon,
       category: source.category,
+      tags: source.tags,
       posX: source.posX,
       posY: source.posY + (direction === "above" ? -LINKED_NODE_OFFSET_Y : LINKED_NODE_OFFSET_Y),
     };
@@ -259,6 +276,7 @@ export default function TreeCanvas({
       userId: node.userId,
       icon: prerequisite.icon,
       category: prerequisite.category,
+      tags: prerequisite.tags,
       posX: (node.posX + prerequisite.posX) / 2,
       posY: (node.posY + prerequisite.posY) / 2,
     };
@@ -291,6 +309,9 @@ export default function TreeCanvas({
         id: n.id,
         type: "achievement",
         position: { x: n.posX, y: n.posY },
+        // Deleting a tab's placeholder must go through Ungroup (edge rewiring, tab-list
+        // refresh) — see onNodesDelete below.
+        deletable: !isTab,
         data: {
           title: n.title,
           category: n.category,
@@ -379,6 +400,13 @@ export default function TreeCanvas({
   // React Flow's default Backspace/Delete shortcut removes a selected node from its own
   // internal canvas state; without this, canonical state (and the server) never learns
   // about it and the next resync from state redraws the node as if nothing happened.
+  //
+  // Tab placeholder nodes opt out of this via `deletable: false` on the flow node (see
+  // flowNodes below), so they never reach here — deleting one like a normal node would
+  // cascade-delete the Tab row (dumping its members back into the main graph with none
+  // of the boundary-edge rewiring the dedicated Ungroup action does) and leave the tab
+  // bar showing a stale entry that 404s when clicked. Ungroup is the only supported way
+  // to dissolve a tab.
   function onNodesDelete(deleted: FlowNode[]) {
     const cmds = deleted
       .map((n) => byId.get(n.id))
@@ -458,9 +486,14 @@ export default function TreeCanvas({
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
     return state.nodes
-      .filter((n) => n.title.toLowerCase().includes(q) || n.category.toLowerCase().includes(q))
+      .filter(
+        (n) =>
+          n.title.toLowerCase().includes(q) ||
+          n.category.toLowerCase().includes(q) ||
+          n.tags.some((t) => t.toLowerCase().includes(q))
+      )
       .slice(0, 8)
-      .map((n) => ({ id: n.id, title: n.title, category: n.category, icon: n.icon }));
+      .map((n) => ({ id: n.id, title: n.title, category: n.category, tags: n.tags, icon: n.icon }));
   }, [state.nodes, searchQuery]);
 
   function openSearch() {
@@ -841,6 +874,7 @@ export default function TreeCanvas({
           node={selectedNode}
           status={selectedStatus}
           existingCategories={existingCategories}
+          existingTags={existingTags}
           tabInfo={
             selectedNodeTab
               ? {

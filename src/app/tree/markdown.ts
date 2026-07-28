@@ -1,5 +1,6 @@
 import type { ApiNode, ApiEdge } from "./types";
 import { NODE_ICON_KEYS } from "./nodeIcons";
+import { normalizeTags } from "@/lib/tags";
 
 // Import/export format — one `##` heading per node, an optional metadata bullet list,
 // then freeform notes until the next heading. `requires` links a node to other node
@@ -42,6 +43,7 @@ export function exportToMarkdown(title: string, nodes: ApiNode[], edges: ApiEdge
   for (const node of nodes) {
     lines.push(`## ${node.title || "Untitled"}`, "");
     if (node.category) lines.push(`- category: ${node.category}`);
+    if (node.tags.length > 0) lines.push(`- tags: ${node.tags.join(", ")}`);
     if (node.icon) lines.push(`- icon: ${node.icon}`);
     lines.push(`- status: ${node.completedAt ? "done" : "todo"}`);
 
@@ -66,6 +68,7 @@ export function parseMarkdown(text: string): ParsedGraph {
   type Draft = {
     title: string;
     category: string;
+    tags: string[];
     icon: string;
     completed: boolean;
     requires: string[];
@@ -79,7 +82,15 @@ export function parseMarkdown(text: string): ParsedGraph {
     const line = rawLine.trimEnd();
     const heading = line.match(HEADING_RE);
     if (heading) {
-      current = { title: heading[1].trim(), category: "", icon: "", completed: false, requires: [], noteLines: [] };
+      current = {
+        title: heading[1].trim(),
+        category: "",
+        tags: [],
+        icon: "",
+        completed: false,
+        requires: [],
+        noteLines: [],
+      };
       drafts.push(current);
       continue;
     }
@@ -90,6 +101,7 @@ export function parseMarkdown(text: string): ParsedGraph {
       const key = meta[1].toLowerCase();
       const value = meta[2].trim();
       if (key === "category") current.category = value;
+      else if (key === "tags") current.tags = normalizeTags(value.split(","));
       else if (key === "icon") current.icon = NODE_ICON_KEYS.includes(value) ? value : "";
       else if (key === "status") current.completed = /^(done|complete|completed)$/i.test(value);
       else if (key === "requires") current.requires = value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -109,6 +121,7 @@ export function parseMarkdown(text: string): ParsedGraph {
       title: d.title,
       notes: textToHtml(d.noteLines.join("\n").trim()),
       category: d.category,
+      tags: d.tags,
       dueDate: null,
       icon: d.icon,
       posX: 0,

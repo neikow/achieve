@@ -6,6 +6,7 @@ export type ApiNode = {
   title: string;
   notes: string;
   category: string;
+  tags: string[];
   dueDate: string | null;
   icon: string;
   posX: number;

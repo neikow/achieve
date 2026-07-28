@@ -14,7 +14,7 @@ export type Command = {
 };
 
 export type NodeFieldPatch = Partial<
-  Pick<ApiNode, "title" | "notes" | "category" | "dueDate" | "icon" | "posX" | "posY">
+  Pick<ApiNode, "title" | "notes" | "category" | "tags" | "dueDate" | "icon" | "posX" | "posY">
 > & { completed?: boolean };
 
 /** Returns true on success. On failure, reports `"<context>: <server message>"` via onError. */
@@ -83,6 +83,10 @@ export function buildFieldPatchDiff(
     prev.category = current.category;
     next.category = patch.category;
   }
+  if (patch.tags !== undefined && JSON.stringify(patch.tags) !== JSON.stringify(current.tags)) {
+    prev.tags = current.tags;
+    next.tags = patch.tags;
+  }
   if (patch.dueDate !== undefined && patch.dueDate !== current.dueDate) {
     prev.dueDate = current.dueDate;
     next.dueDate = patch.dueDate;
@@ -109,6 +113,7 @@ function createNodeBody(node: ApiNode, tabId?: string) {
     title: node.title,
     notes: node.notes,
     category: node.category,
+    tags: node.tags,
     dueDate: node.dueDate,
     icon: node.icon,
     posX: node.posX,

@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { getNodeIcon } from "@/app/tree/nodeIcons";
 import { categoryColor } from "@/app/tree/categoryColor";
 
-export type SearchResult = { id: string; title: string; category: string; icon: string };
+export type SearchResult = { id: string; title: string; category: string; tags: string[]; icon: string };
 
 type Props = {
   x: number;
@@ -73,19 +73,24 @@ export default function SearchPopover({ x, y, query, onQueryChange, results, onS
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onSelect(r.id)}
-                  className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-[0.8125rem] text-ink transition-colors duration-100 hover:bg-surface-raised"
+                  className="block w-full rounded-sm px-2.5 py-1.5 text-left transition-colors duration-100 hover:bg-surface-raised"
                 >
-                  {Icon && <Icon size={14} className="shrink-0 text-ink-muted" />}
-                  <span className="min-w-0 flex-1 truncate">{r.title || "Untitled"}</span>
-                  {r.category && (
-                    <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-wide text-ink-faint">
-                      <span
-                        className="h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: categoryColor(r.category) }}
-                        aria-hidden
-                      />
-                      {r.category}
-                    </span>
+                  <span className="flex items-center gap-2 text-[0.8125rem] text-ink">
+                    {Icon && <Icon size={14} className="shrink-0 text-ink-muted" />}
+                    <span className="min-w-0 flex-1 truncate">{r.title || "Untitled"}</span>
+                    {r.category && (
+                      <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-wide text-ink-faint">
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: categoryColor(r.category) }}
+                          aria-hidden
+                        />
+                        {r.category}
+                      </span>
+                    )}
+                  </span>
+                  {r.tags.length > 0 && (
+                    <span className="mt-0.5 block truncate text-[10px] text-ink-faint">{r.tags.join(" · ")}</span>
                   )}
                 </button>
               );

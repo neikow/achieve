@@ -14,6 +14,7 @@ Reply with ONLY a markdown document in exactly this format, nothing else — no 
 
 ## <short, concrete step title>
 - category: <one or two words grouping related steps, e.g. "Fundamentals">
+- tags: <comma-separated freeform labels, e.g. "hands-on, reading" — omit this line if none>
 - icon: <one of: ${NODE_ICON_KEYS.join(", ")}>
 - status: todo
 - requires: <comma-separated titles of steps that must be done first, omit this line if none>

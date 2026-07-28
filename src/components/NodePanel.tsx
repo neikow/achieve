@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import TextField from "@/components/ui/TextField";
 import Combobox from "@/components/ui/Combobox";
+import TagsInput from "@/components/ui/TagsInput";
 import IconPicker from "@/components/ui/IconPicker";
 import RichTextEditor from "@/components/ui/RichTextEditor";
 
@@ -21,6 +22,7 @@ type Props = {
   node: ApiNode;
   status: NodeStatus;
   existingCategories: string[];
+  existingTags: string[];
   tabInfo?: TabInfo;
   onClose: () => void;
   onCommit: (id: string, patch: NodeFieldPatch) => void;
@@ -35,6 +37,7 @@ export default function NodePanel({
   node,
   status,
   existingCategories,
+  existingTags,
   tabInfo,
   onClose,
   onCommit,
@@ -45,6 +48,7 @@ export default function NodePanel({
   const [title, setTitle] = useState(node.title);
   const [notes, setNotes] = useState(node.notes);
   const [category, setCategory] = useState(node.category);
+  const [tags, setTags] = useState(node.tags);
   const [icon, setIcon] = useState(node.icon);
   const [dueDate, setDueDate] = useState(node.dueDate ? node.dueDate.slice(0, 10) : "");
   const [dueDateEnabled, setDueDateEnabled] = useState(node.dueDate !== null);
@@ -69,13 +73,14 @@ export default function NodePanel({
         title,
         notes,
         category,
+        tags,
         icon,
         dueDate: dueDate ? new Date(dueDate).toISOString() : null,
       });
     }, COMMIT_DEBOUNCE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, notes, category, icon, dueDate]);
+  }, [title, notes, category, tags, icon, dueDate]);
 
   return (
     <div className="animate-panel-slide-in fixed right-0 top-0 h-full w-96 overflow-y-auto border-l border-border bg-surface p-5">
@@ -119,6 +124,8 @@ export default function NodePanel({
           wrapperClassName="flex-1"
         />
       </div>
+
+      <TagsInput label="Tags" value={tags} onChange={setTags} existingTags={existingTags} wrapperClassName="mb-3" />
 
       <div className="mb-4">
         <div className="mb-1.5 flex items-center justify-between">

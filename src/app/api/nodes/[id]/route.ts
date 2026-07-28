@@ -4,11 +4,13 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { areAllPrerequisitesComplete, recomputeTabCompletion } from "@/lib/graph";
 import { NODE_ICON_KEYS } from "@/app/tree/nodeIcons";
+import { serializeTags, withParsedTags } from "@/lib/tags";
 
 const updateSchema = z.object({
   title: z.string().trim().max(200).optional(),
   notes: z.string().max(50000).optional(),
   category: z.string().max(100).optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   dueDate: z.string().datetime().nullish(),
   icon: z.string().refine((v) => v === "" || NODE_ICON_KEYS.includes(v), "Invalid icon").optional(),
   posX: z.number().optional(),
@@ -34,7 +36,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { dueDate, completed, ...rest } = parsed.data;
+  const { dueDate, completed, tags, ...rest } = parsed.data;
 
   if (completed === true && existing.completedAt === null) {
     const unlocked = await areAllPrerequisitesComplete(id);
@@ -47,6 +49,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     where: { id },
     data: {
       ...rest,
+      ...(tags !== undefined ? { tags: serializeTags(tags) } : {}),
       ...(dueDate !== undefined ? { dueDate: dueDate ? new Date(dueDate) : null } : {}),
       ...(completed === true ? { completedAt: new Date() } : {}),
       ...(completed === false ? { completedAt: null } : {}),
@@ -57,7 +60,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     await recomputeTabCompletion(existing.memberOfTabId);
   }
 
-  return NextResponse.json({ node });
+  return NextResponse.json({ node: withParsedTags(node) });
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -40,6 +40,9 @@ model Node {
   title       String
   notes       String    @default("")
   category    String    @default("")
+  // Comma-separated tag list (SQLite has no native array column) — parsed to/from
+  // string[] at the API boundary, see src/lib/tags.ts.
+  tags        String    @default("")
   dueDate     DateTime?
   icon        String    @default("")
   posX        Float     @default(0)

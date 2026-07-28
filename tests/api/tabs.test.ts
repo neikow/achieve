@@ -82,6 +82,23 @@ describe("POST /api/tabs", () => {
     expect(ids).not.toContain(b.id);
   });
 
+  it("creates an empty tab when nodeIds is omitted, with the placeholder at the origin", async () => {
+    asSession(userId, "a@b.com");
+    const res = await createTab(jsonReq("/api/tabs", "POST", { name: "Empty subject" }));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.tab.name).toBe("Empty subject");
+    expect(body.nestedNode.posX).toBe(0);
+    expect(body.nestedNode.posY).toBe(0);
+  });
+
+  it("rejects a lone node (grouping a single node is a no-op)", async () => {
+    const a = await createNodeAs("Solo");
+    asSession(userId, "a@b.com");
+    const res = await createTab(jsonReq("/api/tabs", "POST", { name: "x", nodeIds: [a.id] }));
+    expect(res.status).toBe(400);
+  });
+
   it("rejects a disjoint selection", async () => {
     const a = await createNodeAs("DisA");
     const b = await createNodeAs("DisB");
