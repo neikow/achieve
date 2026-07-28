@@ -81,6 +81,24 @@ export default function TreePage() {
     }
   }
 
+  async function deleteTab(id: string) {
+    const tab = tabs.find((t) => t.id === id);
+    const count = tab?.memberCount ?? 0;
+    const warning =
+      count > 0
+        ? `Permanently delete "${tab?.name}" and the ${count} node${count === 1 ? "" : "s"} inside it? This cannot be undone.`
+        : `Permanently delete "${tab?.name}"? This cannot be undone.`;
+    if (!confirm(warning)) return;
+    const res = await fetch(`/api/tabs/${id}?mode=delete`, { method: "DELETE" });
+    if (!res.ok) return;
+    await loadTabs();
+    if (viewingTabId === id) {
+      setViewingTabId(null);
+    } else {
+      setReloadToken((n) => n + 1);
+    }
+  }
+
   return (
     <div className="flex h-screen w-screen flex-col bg-surface">
       <div className="z-20 flex items-center justify-between border-b border-border bg-surface px-4 py-2">
@@ -92,6 +110,7 @@ export default function TreePage() {
           onTogglePin={togglePin}
           onRename={renameTab}
           onUngroup={ungroupTab}
+          onDelete={deleteTab}
           onCreateTab={createTab}
         />
 
@@ -125,6 +144,7 @@ export default function TreePage() {
           onTabsChanged={loadTabs}
           onEnterTab={(id) => setViewingTabId(id)}
           onUngroupTab={ungroupTab}
+          onDeleteTab={deleteTab}
           onExitTab={() => setViewingTabId(null)}
         />
       </div>

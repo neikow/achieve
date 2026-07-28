@@ -309,6 +309,36 @@ describe("PATCH/DELETE /api/tabs/[id]", () => {
     const nestedStillThere = await db.node.findUnique({ where: { id: created.nestedNode.id } });
     expect(nestedStillThere).toBeNull();
   });
+
+  it("deletes: tab, nested node, and every member are gone, boundary edges cascade away", async () => {
+    const external = await createNodeAs("DeleteExternal");
+    const a = await createNodeAs("DeleteA");
+    const b = await createNodeAs("DeleteB");
+    await link(b.id, a.id);
+    await link(a.id, external.id);
+
+    asSession(userId, "a@b.com");
+    const created = await (
+      await createTab(jsonReq("/api/tabs", "POST", { name: "Delete tab", nodeIds: [a.id, b.id] }))
+    ).json();
+
+    asSession(userId, "a@b.com");
+    const res = await deleteTab(req(`/api/tabs/${created.tab.id}?mode=delete`, { method: "DELETE" }), {
+      params: Promise.resolve({ id: created.tab.id }),
+    });
+    expect(res.status).toBe(200);
+
+    expect(await db.node.findUnique({ where: { id: a.id } })).toBeNull();
+    expect(await db.node.findUnique({ where: { id: b.id } })).toBeNull();
+    expect(await db.node.findUnique({ where: { id: created.nestedNode.id } })).toBeNull();
+    expect(await db.tab.findUnique({ where: { id: created.tab.id } })).toBeNull();
+    expect(await db.node.findUnique({ where: { id: external.id } })).not.toBeNull();
+
+    const remainingEdges = await db.prerequisite.findMany({
+      where: { OR: [{ nodeId: { in: [a.id, b.id] } }, { prerequisiteId: { in: [a.id, b.id] } }] },
+    });
+    expect(remainingEdges).toHaveLength(0);
+  });
 });
 
 describe("tab completion aggregation", () => {

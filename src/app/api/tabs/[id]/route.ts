@@ -36,18 +36,23 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 }
 
 /**
- * Ungroup: dissolve the tab, members return to the main graph. Any real edge that was
- * anchored on the placeholder (created by connecting to/from the tab node while grouped)
- * gets rewired onto the members at that boundary of the internal subgraph, rather than
- * being lost when the placeholder is deleted:
+ * DELETE /api/tabs/[id] — two modes, chosen by ?mode=:
+ *
+ * "ungroup" (default): dissolve the tab, members return to the main graph. Any real edge
+ * that was anchored on the placeholder (created by connecting to/from the tab node while
+ * grouped) gets rewired onto the members at that boundary of the internal subgraph, rather
+ * than being lost when the placeholder is deleted:
  *  - edges INTO the tab (it requires an external node) move onto every internal root —
  *    a member with no internal prerequisite of its own, i.e. an entry point.
  *  - edges OUT of the tab (an external node requires it) move onto every internal leaf —
  *    a member nothing else inside the tab depends on, i.e. a finishing point.
  * Fanning out across every root/leaf preserves one-to-one, many-to-one, and many-to-many
  * shapes on both sides.
+ *
+ * "delete": permanently deletes the tab AND every member node inside it (cascading away
+ * their edges too). No rewiring — there's nothing left on either end to rewire onto.
  */
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -55,7 +60,18 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const existing = await getOwnedTab(session.userId, id);
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  const mode = req.nextUrl.searchParams.get("mode") === "delete" ? "delete" : "ungroup";
+
   await db.$transaction(async (tx) => {
+    if (mode === "delete") {
+      // Cascades away each member's own Prerequisite rows (both sides of the relation are
+      // onDelete: Cascade); deleting the placeholder below cascades the Tab row and its
+      // boundary edges the same way.
+      await tx.node.deleteMany({ where: { memberOfTabId: id } });
+      await tx.node.delete({ where: { id: existing.nestedNodeId } });
+      return;
+    }
+
     const members = await tx.node.findMany({ where: { memberOfTabId: id }, select: { id: true } });
     const memberIds = members.map((m) => m.id);
 

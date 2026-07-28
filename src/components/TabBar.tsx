@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Pin, PinOff, ChevronDown, Layers, Plus } from "lucide-react";
+import { Pin, PinOff, ChevronDown, Layers, Plus, Trash2 } from "lucide-react";
 import type { ApiTab } from "@/app/tree/types";
 import Menu, { type MenuItem } from "@/components/ui/Menu";
 import TextPromptPopover from "@/components/ui/TextPromptPopover";
@@ -15,6 +15,7 @@ type Props = {
   onTogglePin: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onUngroup: (id: string) => void;
+  onDelete: (id: string) => void;
   onCreateTab: (name: string) => void;
 };
 
@@ -29,6 +30,7 @@ export default function TabBar({
   onTogglePin,
   onRename,
   onUngroup,
+  onDelete,
   onCreateTab,
 }: Props) {
   const [tabMenu, setTabMenu] = useState<TabMenuState>(null);
@@ -58,8 +60,13 @@ export default function TabBar({
         },
         {
           label: "Ungroup",
-          variant: "danger",
           onClick: () => onUngroup(tabMenu.tab.id),
+        },
+        {
+          label: "Delete",
+          icon: Trash2,
+          variant: "danger",
+          onClick: () => onDelete(tabMenu.tab.id),
         },
       ]
     : [];

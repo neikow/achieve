@@ -115,6 +115,7 @@ type TreeCanvasProps = {
   onTabsChanged: () => void;
   onEnterTab: (tabId: string) => void;
   onUngroupTab: (tabId: string) => void;
+  onDeleteTab: (tabId: string) => void;
   onExitTab: () => void;
 };
 
@@ -125,6 +126,7 @@ export default function TreeCanvas({
   onTabsChanged,
   onEnterTab,
   onUngroupTab,
+  onDeleteTab,
   onExitTab,
 }: TreeCanvasProps) {
   const router = useRouter();
@@ -665,7 +667,8 @@ export default function TreeCanvas({
     }
     if (isTab && tab) {
       items.push({ label: "Open tab", icon: LayoutGrid, onClick: () => onEnterTab(tab.id) });
-      items.push({ label: "Ungroup", variant: "danger", onClick: () => onUngroupTab(tab.id) });
+      items.push({ label: "Ungroup", onClick: () => onUngroupTab(tab.id) });
+      items.push({ label: "Delete tab", icon: Trash2, variant: "danger", onClick: () => onDeleteTab(tab.id) });
     } else {
       items.push({
         label: completed ? "Mark incomplete" : "Mark complete",
@@ -955,6 +958,7 @@ export default function TreeCanvas({
                   memberCount: selectedNodeTab.memberCount,
                   onOpenTab: () => onEnterTab(selectedNodeTab.id),
                   onUngroup: () => onUngroupTab(selectedNodeTab.id),
+                  onDelete: () => onDeleteTab(selectedNodeTab.id),
                 }
               : undefined
           }

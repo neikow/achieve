@@ -16,6 +16,7 @@ type TabInfo = {
   memberCount: number;
   onOpenTab: () => void;
   onUngroup: () => void;
+  onDelete: () => void;
 };
 
 type Props = {
@@ -192,7 +193,12 @@ export default function NodePanel({
           </Button>
         </div>
       )}
-      {!tabInfo && (
+      {tabInfo ? (
+        <Button variant="danger" className="mt-2 w-full" onClick={tabInfo.onDelete}>
+          <Trash2 size={14} />
+          Delete tab
+        </Button>
+      ) : (
         <Button variant="danger" className="mt-2 w-full" onClick={() => onDelete(node.id)}>
           <Trash2 size={14} />
           Delete node
