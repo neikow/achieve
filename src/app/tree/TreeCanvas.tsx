@@ -614,6 +614,7 @@ export default function TreeCanvas({
           }
           onClose={() => setSelectedId(null)}
           onCommit={handlePanelCommit}
+          onToggleComplete={toggleComplete}
           onDuplicate={duplicateNode}
           onDelete={deleteNode}
         />

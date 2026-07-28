@@ -24,6 +24,7 @@ type Props = {
   tabInfo?: TabInfo;
   onClose: () => void;
   onCommit: (id: string, patch: NodeFieldPatch) => void;
+  onToggleComplete: (id: string) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
 };
@@ -37,6 +38,7 @@ export default function NodePanel({
   tabInfo,
   onClose,
   onCommit,
+  onToggleComplete,
   onDuplicate,
   onDelete,
 }: Props) {
@@ -74,10 +76,6 @@ export default function NodePanel({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, notes, category, icon, dueDate]);
-
-  function toggleComplete() {
-    onCommit(node.id, { completed: node.completedAt === null });
-  }
 
   return (
     <div className="animate-panel-slide-in fixed right-0 top-0 h-full w-96 overflow-y-auto border-l border-border bg-surface p-5">
@@ -167,9 +165,13 @@ export default function NodePanel({
             Duplicate
           </Button>
           <Button
-            variant="primary"
-            className="flex-1"
-            onClick={toggleComplete}
+            variant={node.completedAt ? "secondary" : "primary"}
+            className={`flex-1 transition-transform duration-150 active:scale-95 ${
+              node.completedAt
+                ? "border-good-500/40 bg-good-500/10 text-good-400 hover:border-good-500/70 hover:bg-good-500/20 hover:text-good-400"
+                : "bg-good-500 text-good-ink hover:scale-[1.02] hover:bg-good-400"
+            }`}
+            onClick={() => onToggleComplete(node.id)}
             disabled={status === "locked" && node.completedAt === null}
           >
             <Check size={14} />
