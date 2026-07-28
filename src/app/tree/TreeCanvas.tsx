@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
-  Controls,
+  Panel,
   MiniMap,
   useNodesState,
   useEdgesState,
@@ -15,7 +15,21 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useRouter } from "next/navigation";
-import { Plus, Undo2, Redo2, LayoutGrid, Settings, LogOut, AlertTriangle, Copy, Trash2, Check, Group } from "lucide-react";
+import {
+  Plus,
+  Minus,
+  Undo2,
+  Redo2,
+  LayoutGrid,
+  Settings,
+  LogOut,
+  AlertTriangle,
+  Copy,
+  Trash2,
+  Check,
+  Group,
+  Maximize,
+} from "lucide-react";
 import NodeCard, { type NodeCardData } from "@/components/NodeCard";
 import NodePanel from "@/components/NodePanel";
 import Button from "@/components/ui/Button";
@@ -540,7 +554,17 @@ export default function TreeCanvas({ tabId, tabs, reloadToken, onTabsChanged, on
         colorMode="dark"
       >
         <Background color="oklch(30% 0.009 75)" gap={24} />
-        <Controls />
+        <Panel position="bottom-left" className="!m-4 flex flex-col gap-1 rounded-md border border-border bg-surface-raised p-1">
+          <IconButton label="Zoom in" onClick={() => rfInstance.current?.zoomIn()} className="text-ink-muted hover:bg-surface-overlay hover:text-ink">
+            <Plus size={15} />
+          </IconButton>
+          <IconButton label="Zoom out" onClick={() => rfInstance.current?.zoomOut()} className="text-ink-muted hover:bg-surface-overlay hover:text-ink">
+            <Minus size={15} />
+          </IconButton>
+          <IconButton label="Fit view" onClick={() => rfInstance.current?.fitView()} className="text-ink-muted hover:bg-surface-overlay hover:text-ink">
+            <Maximize size={15} />
+          </IconButton>
+        </Panel>
         <MiniMap
           pannable
           zoomable
