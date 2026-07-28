@@ -23,11 +23,16 @@ import {
   LayoutGrid,
   DoorOpen,
   AlertTriangle,
+  CheckCircle2,
   Copy,
   Trash2,
   Check,
   Group,
   Maximize,
+  Search,
+  Download,
+  Upload,
+  GraduationCap,
 } from "lucide-react";
 import NodeCard, { type NodeCardData } from "@/components/NodeCard";
 import NodePanel from "@/components/NodePanel";
@@ -35,6 +40,8 @@ import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import Menu, { type MenuItem } from "@/components/ui/Menu";
 import TextPromptPopover from "@/components/ui/TextPromptPopover";
+import ImportPopover from "@/components/ui/ImportPopover";
+import SearchPopover from "@/components/ui/SearchPopover";
 import type { ApiNode, ApiEdge, ApiTab, NodeStatus } from "./types";
 import {
   createNodeCommand,
@@ -54,6 +61,8 @@ import { useTreeHistory } from "./useTreeHistory";
 import { computeLayout, NODE_WIDTH, NODE_HEIGHT } from "./dagreLayout";
 import { useCompletionSound } from "./useCompletionSound";
 import { isSelectionGroupable } from "@/lib/groupSelection";
+import { exportToMarkdown, parseMarkdown } from "./markdown";
+import { buildLearnPrompt } from "./learnPrompt";
 
 const nodeTypes = { achievement: NodeCard };
 const LINKED_NODE_OFFSET_Y = 160;
@@ -118,10 +127,17 @@ export default function TreeCanvas({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [edgeMenu, setEdgeMenu] = useState<EdgeMenuState | null>(null);
   const [groupPrompt, setGroupPrompt] = useState<{ x: number; y: number } | null>(null);
+  const [searchAnchor, setSearchAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [learnPromptPos, setLearnPromptPos] = useState<{ x: number; y: number } | null>(null);
   const rfInstance = useRef<ReactFlowInstance<FlowNode<NodeCardData>, Edge> | null>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const learnButtonRef = useRef<HTMLButtonElement>(null);
   const history = useTreeHistory();
   const playCompleteSound = useCompletionSound();
 
@@ -148,6 +164,12 @@ export default function TreeCanvas({
     const timer = setTimeout(() => setErrorMsg(null), 5000);
     return () => clearTimeout(timer);
   }, [errorMsg]);
+
+  useEffect(() => {
+    if (!infoMsg) return;
+    const timer = setTimeout(() => setInfoMsg(null), 5000);
+    return () => clearTimeout(timer);
+  }, [infoMsg]);
 
   const byId = useMemo(() => new Map(state.nodes.map((n) => [n.id, n])), [state.nodes]);
   const tabByNestedNodeId = useMemo(() => new Map(tabs.map((t) => [t.nestedNodeId, t])), [tabs]);
@@ -430,6 +452,76 @@ export default function TreeCanvas({
     if (layoutCmd) history.run(layoutCmd);
   }
 
+  const graphTitle = tabId ? (tabs.find((t) => t.id === tabId)?.name ?? "Tab") : "Main graph";
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return state.nodes
+      .filter((n) => n.title.toLowerCase().includes(q) || n.category.toLowerCase().includes(q))
+      .slice(0, 8)
+      .map((n) => ({ id: n.id, title: n.title, category: n.category, icon: n.icon }));
+  }, [state.nodes, searchQuery]);
+
+  function openSearch() {
+    const rect = searchButtonRef.current?.getBoundingClientRect();
+    setSearchAnchor(rect ? { x: rect.left, y: rect.bottom + 6 } : { x: 16, y: 56 });
+  }
+
+  function selectSearchResult(id: string) {
+    setSearchAnchor(null);
+    setSearchQuery("");
+    const node = byId.get(id);
+    if (!node) return;
+    setSelectedId(id);
+    rfInstance.current?.setCenter(node.posX + NODE_WIDTH / 2, node.posY + NODE_HEIGHT / 2, {
+      zoom: rfInstance.current.getZoom(),
+      duration: 400,
+    });
+  }
+
+  function exportGraph() {
+    const markdown = exportToMarkdown(graphTitle, state.nodes, state.edges);
+    const filename = `${graphTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "graph"}.md`;
+    const blob = new Blob([markdown], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    setInfoMsg(`Exported ${state.nodes.length} node${state.nodes.length === 1 ? "" : "s"} to ${filename}`);
+  }
+
+  function runImport(text: string) {
+    setImportOpen(false);
+    const { nodes: importedNodes, edges: importedEdges } = parseMarkdown(text);
+    if (importedNodes.length === 0) {
+      setErrorMsg("Import: no \"## \" node headings found in that document");
+      return;
+    }
+    const createCmds = importedNodes.map((n) => createNodeCommand(deps, n, tabId ?? undefined));
+    const edgeCmds = importedEdges.map((e) => addEdgeCommand(deps, e.nodeId, e.prerequisiteId));
+    const nextNodes = [...state.nodes, ...importedNodes];
+    const nextEdges = [...state.edges, ...importedEdges];
+    const layoutCmd = buildAutoArrangeCommand(nextNodes, nextEdges);
+    history.run(combineCommands([...createCmds, ...edgeCmds, ...(layoutCmd ? [layoutCmd] : [])]));
+    setInfoMsg(`Imported ${importedNodes.length} node${importedNodes.length === 1 ? "" : "s"}`);
+  }
+
+  function openLearnPrompt() {
+    const rect = learnButtonRef.current?.getBoundingClientRect();
+    setLearnPromptPos(rect ? { x: rect.left, y: rect.bottom + 6 } : { x: 16, y: 56 });
+  }
+
+  function copyLearnPrompt(subject: string) {
+    setLearnPromptPos(null);
+    navigator.clipboard.writeText(buildLearnPrompt(subject)).then(
+      () => setInfoMsg("Prompt copied — paste it into your AI, then Import the result here."),
+      () => setErrorMsg("Couldn't copy the prompt to your clipboard")
+    );
+  }
+
   const groupable = useMemo(
     () => selectedIds.length >= 2 && isSelectionGroupable(selectedIds, state.edges),
     [selectedIds, state.edges]
@@ -465,6 +557,9 @@ export default function TreeCanvas({
       if (mod && e.key.toLowerCase() === "g") {
         e.preventDefault();
         openGroupPrompt();
+      } else if (mod && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        openSearch();
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -524,7 +619,7 @@ export default function TreeCanvas({
 
   return (
     <div className="h-full w-full bg-surface" onDoubleClick={onPaneDoubleClick}>
-      <div className="absolute inset-x-4 top-4 z-10 flex items-center">
+      <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between">
         <div className="flex items-center gap-1 rounded-md border border-border bg-surface-raised p-1">
           {tabId && (
             <>
@@ -560,12 +655,40 @@ export default function TreeCanvas({
             Auto arrange
           </Button>
         </div>
+
+        <div className="flex items-center gap-1 rounded-md border border-border bg-surface-raised p-1">
+          <Button ref={searchButtonRef} variant="ghost" size="sm" onClick={openSearch} title="Search nodes (Ctrl/Cmd+F)">
+            <Search size={15} />
+            Search
+          </Button>
+          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+          <Button ref={learnButtonRef} variant="ghost" size="sm" onClick={openLearnPrompt} title="Copy a prompt to learn a subject">
+            <GraduationCap size={15} />
+            Learn a subject
+          </Button>
+          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+          <Button variant="ghost" size="sm" onClick={() => setImportOpen(true)} title="Import from markdown">
+            <Upload size={15} />
+            Import
+          </Button>
+          <Button variant="ghost" size="sm" onClick={exportGraph} title="Export to markdown">
+            <Download size={15} />
+            Export
+          </Button>
+        </div>
       </div>
 
       {errorMsg && (
         <div className="animate-fade-in absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-danger-500/40 bg-surface-overlay px-3.5 py-2 text-[0.8125rem] text-danger-400">
           <AlertTriangle size={15} className="shrink-0" />
           {errorMsg}
+        </div>
+      )}
+
+      {infoMsg && (
+        <div className="animate-fade-in absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-good-500/40 bg-surface-overlay px-3.5 py-2 text-[0.8125rem] text-good-400">
+          <CheckCircle2 size={15} className="shrink-0" />
+          {infoMsg}
         </div>
       )}
 
@@ -685,6 +808,32 @@ export default function TreeCanvas({
           onCancel={() => setGroupPrompt(null)}
         />
       )}
+
+      {searchAnchor && (
+        <SearchPopover
+          x={searchAnchor.x}
+          y={searchAnchor.y}
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          results={searchResults}
+          onSelect={selectSearchResult}
+          onClose={() => setSearchAnchor(null)}
+        />
+      )}
+
+      {learnPromptPos && (
+        <TextPromptPopover
+          x={learnPromptPos.x}
+          y={learnPromptPos.y}
+          title="Learn a subject"
+          placeholder="e.g. Rust, watercolor painting…"
+          confirmLabel="Copy prompt"
+          onConfirm={copyLearnPrompt}
+          onCancel={() => setLearnPromptPos(null)}
+        />
+      )}
+
+      {importOpen && <ImportPopover onConfirm={runImport} onCancel={() => setImportOpen(false)} />}
 
       {selectedNode && selectedStatus && (
         <NodePanel

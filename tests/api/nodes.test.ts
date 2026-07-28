@@ -55,10 +55,12 @@ describe("GET/POST /api/nodes", () => {
     expect(body.node.userId).toBe(userId);
   });
 
-  it("rejects an empty title", async () => {
+  it("accepts an empty title (new nodes start untitled)", async () => {
     asSession(userId, "a@b.com");
     const res = await createNode(jsonReq("/api/nodes", "POST", { title: "" }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.node.title).toBe("");
   });
 
   it("rejects an icon key outside the curated set, accepts one from it", async () => {
