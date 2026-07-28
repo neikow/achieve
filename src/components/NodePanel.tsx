@@ -144,8 +144,7 @@ export default function NodePanel({
       {tabInfo ? (
         <>
           <p className="mb-3 text-[0.8125rem] text-ink-muted">
-            {tabInfo.memberCount} node{tabInfo.memberCount === 1 ? "" : "s"} inside — completes automatically once
-            every one of them is done.
+            {tabInfo.memberCount} node{tabInfo.memberCount === 1 ? "" : "s"} inside
           </p>
           <div className="flex gap-2">
             <Button variant="secondary" className="flex-1" onClick={tabInfo.onOpenTab}>

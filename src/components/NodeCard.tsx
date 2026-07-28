@@ -116,7 +116,7 @@ export default function NodeCard({ data, selected }: NodeCardProps) {
 
         <Handle type="target" position={Position.Top} className="!border-border-strong !bg-surface-overlay" />
 
-        <div className="flex items-start gap-2">
+        <div className="flex items-center gap-2">
           {/* eslint-disable-next-line react-hooks/static-components -- SelectedIcon is one of a
               fixed set of stateless lucide icon components looked up by key; swapping which one
               renders when data.icon changes has no state to lose. */}
