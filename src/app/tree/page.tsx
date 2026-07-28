@@ -19,7 +19,7 @@ export default function TreePage() {
   const [reloadToken, setReloadToken] = useState(0);
   const [settingsMenuPos, setSettingsMenuPos] = useState<{ x: number; y: number } | null>(null);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
-  const { errorMsg, infoMsg, showError } = useToast();
+  const { errorMsg, infoMsg, showError, showInfo } = useToast();
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   async function logout() {
@@ -177,6 +177,9 @@ export default function TreePage() {
           onUngroupTab={ungroupTab}
           onDeleteTab={deleteTab}
           onExitTab={() => setViewingTabId(null)}
+          showError={showError}
+          showInfo={showInfo}
+          confirm={confirm}
         />
       </div>
       <Toast error={errorMsg} info={infoMsg} />

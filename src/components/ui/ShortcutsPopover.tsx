@@ -3,6 +3,13 @@
 import { useEffect } from "react";
 
 type Shortcut = { keys: string[]; label: string };
+type StatusSwatch = { color: string; label: string };
+
+const STATUS_LEGEND: StatusSwatch[] = [
+  { color: "var(--color-border-strong)", label: "Locked — prerequisites incomplete" },
+  { color: "var(--color-accent-500)", label: "Available — ready to work on" },
+  { color: "var(--color-good-500)", label: "Completed" },
+];
 
 const SHORTCUTS: Shortcut[] = [
   { keys: ["Shift/Cmd", "+", "click", "or", "drag"], label: "Select multiple nodes" },
@@ -35,6 +42,20 @@ export default function ShortcutsPopover({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
         className="animate-dropdown-in w-full max-w-sm rounded-md border border-border bg-surface-overlay p-4 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]"
       >
+        <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Node status</p>
+        <div className="mb-4 flex flex-col gap-1.5">
+          {STATUS_LEGEND.map((s) => (
+            <div key={s.label} className="flex items-center gap-2 text-[0.8125rem] text-ink">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full border-[1.5px]"
+                style={{ borderColor: s.color }}
+                aria-hidden
+              />
+              {s.label}
+            </div>
+          ))}
+        </div>
+
         <p className="mb-3 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Keyboard shortcuts</p>
         <div className="flex flex-col gap-2">
           {SHORTCUTS.map((s) => (

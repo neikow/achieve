@@ -3,7 +3,8 @@
 import { useCallback, useState } from "react";
 import ConfirmPopover from "@/components/ui/ConfirmPopover";
 
-type ConfirmOptions = { confirmLabel?: string; danger?: boolean };
+export type ConfirmOptions = { confirmLabel?: string; danger?: boolean };
+export type ConfirmFn = (title: string, message: string, options?: ConfirmOptions) => Promise<boolean>;
 type ConfirmState = { title: string; message: string; confirmLabel?: string; danger?: boolean; resolve: (ok: boolean) => void };
 
 /**

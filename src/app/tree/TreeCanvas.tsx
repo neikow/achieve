@@ -34,6 +34,7 @@ import {
   Keyboard,
   Pencil,
   Clock,
+  MoreHorizontal,
 } from "lucide-react";
 import NodeCard, { type NodeCardData } from "@/components/NodeCard";
 import NodePanel from "@/components/NodePanel";
@@ -65,9 +66,8 @@ import {
 import { useTreeHistory } from "./useTreeHistory";
 import { computeLayout, NODE_WIDTH, NODE_HEIGHT } from "./dagreLayout";
 import { useCompletionSound } from "./useCompletionSound";
-import { useToast } from "./useToast";
-import { useConfirm } from "./useConfirm";
-import Toast from "@/components/ui/Toast";
+import type { ShowToastFn } from "./useToast";
+import type { ConfirmFn } from "./useConfirm";
 import { isSelectionGroupable } from "@/lib/groupSelection";
 import { exportToMarkdown, parseMarkdown } from "./markdown";
 import { buildLearnPrompt } from "./learnPrompt";
@@ -120,6 +120,12 @@ type TreeCanvasProps = {
   onUngroupTab: (tabId: string) => void;
   onDeleteTab: (tabId: string) => void;
   onExitTab: () => void;
+  // Toast/confirm state lives once in the parent page (which renders <Toast>/the confirm
+  // dialog) and is threaded down here, rather than each instantiating its own — two
+  // independent instances would risk two toasts rendering on top of each other.
+  showError: ShowToastFn;
+  showInfo: ShowToastFn;
+  confirm: ConfirmFn;
 };
 
 export default function TreeCanvas({
@@ -131,6 +137,9 @@ export default function TreeCanvas({
   onUngroupTab,
   onDeleteTab,
   onExitTab,
+  showError,
+  showInfo,
+  confirm,
 }: TreeCanvasProps) {
   const router = useRouter();
   const [state, setState] = useState<TreeState>({ nodes: [], edges: [] });
@@ -138,8 +147,6 @@ export default function TreeCanvas({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const { errorMsg, infoMsg, showError, showInfo } = useToast();
-  const { confirm, dialog: confirmDialog } = useConfirm();
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [edgeMenu, setEdgeMenu] = useState<EdgeMenuState | null>(null);
   const [groupPrompt, setGroupPrompt] = useState<{ x: number; y: number } | null>(null);
@@ -150,9 +157,10 @@ export default function TreeCanvas({
   const [dueFilterActive, setDueFilterActive] = useState(false);
   const [bulkEditAnchor, setBulkEditAnchor] = useState<{ x: number; bottom: number } | null>(null);
   const [learnPromptPos, setLearnPromptPos] = useState<{ x: number; y: number } | null>(null);
+  const [moreMenuPos, setMoreMenuPos] = useState<{ x: number; y: number } | null>(null);
   const rfInstance = useRef<ReactFlowInstance<FlowNode<NodeCardData>, Edge> | null>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
-  const learnButtonRef = useRef<HTMLButtonElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const bulkEditButtonRef = useRef<HTMLButtonElement>(null);
   const history = useTreeHistory();
   const playCompleteSound = useCompletionSound();
@@ -402,6 +410,12 @@ export default function TreeCanvas({
 
   const [nodes, setNodes, onNodesChange] = useNodesState(flowNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(flowEdges);
+  // Lets the keydown handler below read current selection without needing `nodes` in its
+  // effect deps (which changes on every drag/edit and would tear down/re-add the listener).
+  const nodesRef = useRef(nodes);
+  useEffect(() => {
+    nodesRef.current = nodes;
+  }, [nodes]);
 
   useEffect(() => {
     // Re-apply whatever React Flow currently has marked as selected onto the fresh node
@@ -591,8 +605,13 @@ export default function TreeCanvas({
   }
 
   function openLearnPrompt() {
-    const rect = learnButtonRef.current?.getBoundingClientRect();
+    const rect = moreButtonRef.current?.getBoundingClientRect();
     setLearnPromptPos(rect ? { x: rect.left, y: rect.bottom + 6 } : { x: 16, y: 56 });
+  }
+
+  function openMoreMenu() {
+    const rect = moreButtonRef.current?.getBoundingClientRect();
+    setMoreMenuPos(rect ? { x: rect.left, y: rect.bottom + 6 } : { x: 16, y: 56 });
   }
 
   function copyLearnPrompt(subject: string) {
@@ -670,6 +689,12 @@ export default function TreeCanvas({
       } else if (!mod && e.key === "?") {
         e.preventDefault();
         setShortcutsOpen(true);
+      } else if (!mod && (e.key === "Backspace" || e.key === "Delete")) {
+        // Tab placeholders opt out of React Flow's own delete handling (deletable: false
+        // on the flow node, see flowNodes above) — that silently no-ops on Backspace with
+        // no indication why, so surface a toast explaining the actual path instead.
+        const selectedTab = nodesRef.current.find((n) => n.selected && (n.data as NodeCardData).isTab);
+        if (selectedTab) showInfo("Tabs can't be deleted directly — right-click it and choose Ungroup or Delete tab.");
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -796,20 +821,6 @@ export default function TreeCanvas({
             Search
           </Button>
           <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-          <Button ref={learnButtonRef} variant="ghost" size="sm" onClick={openLearnPrompt} title="Copy a prompt to learn a subject">
-            <GraduationCap size={15} />
-            Learn a subject
-          </Button>
-          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-          <Button variant="ghost" size="sm" onClick={() => setImportOpen(true)} title="Import from markdown">
-            <Upload size={15} />
-            Import
-          </Button>
-          <Button variant="ghost" size="sm" onClick={exportGraph} title="Export to markdown">
-            <Download size={15} />
-            Export
-          </Button>
-          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
           <IconButton
             label="Keyboard shortcuts (?)"
             onClick={() => setShortcutsOpen(true)}
@@ -817,11 +828,16 @@ export default function TreeCanvas({
           >
             <Keyboard size={15} />
           </IconButton>
+          <IconButton
+            ref={moreButtonRef}
+            label="More: learn a subject, import, export"
+            onClick={openMoreMenu}
+            className="h-6 w-6 text-ink-muted hover:bg-surface-overlay hover:text-ink"
+          >
+            <MoreHorizontal size={15} />
+          </IconButton>
         </div>
       </div>
-
-      <Toast error={errorMsg} info={infoMsg} />
-      {confirmDialog}
 
       {selectedIds.length >= 2 && (
         <div className="animate-fade-in absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-surface-overlay px-3 py-2 shadow-[0_8px_24px_rgb(0_0_0_/_0.4)]">
@@ -912,7 +928,7 @@ export default function TreeCanvas({
             <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-ink-faint">
               {tabId
                 ? "Add a node to start building this tab."
-                : "Add a node, or double-click anywhere on the canvas, to create your first goal."}
+                : "Add a node, or double-click anywhere on the canvas, to create your first goal. Once you have a few, drag-select or Shift-click multiple nodes to group them into a tab."}
             </p>
           </div>
         </div>
@@ -972,6 +988,19 @@ export default function TreeCanvas({
             setSearchAnchor(null);
             setSearchQuery("");
           }}
+        />
+      )}
+
+      {moreMenuPos && (
+        <Menu
+          x={moreMenuPos.x}
+          y={moreMenuPos.y}
+          onClose={() => setMoreMenuPos(null)}
+          items={[
+            { label: "Learn a subject", icon: GraduationCap, onClick: openLearnPrompt },
+            { label: "Import from markdown", icon: Upload, onClick: () => setImportOpen(true) },
+            { label: "Export to markdown", icon: Download, onClick: exportGraph },
+          ]}
         />
       )}
 

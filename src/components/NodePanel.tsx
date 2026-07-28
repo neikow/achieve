@@ -63,25 +63,42 @@ export default function NodePanel({
   // Parent renders NodePanel with key={node.id}, so switching the selected node remounts
   // this component fresh — no effect needed to reset fields when `node` changes.
   const skipNextCommit = useRef(true);
+  const pendingPatchRef = useRef<NodeFieldPatch | null>(null);
 
   useEffect(() => {
     if (skipNextCommit.current) {
       skipNextCommit.current = false;
       return;
     }
+    const patch: NodeFieldPatch = {
+      title,
+      notes,
+      category,
+      tags,
+      icon,
+      dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+    };
+    pendingPatchRef.current = patch;
     const timer = setTimeout(() => {
-      onCommit(node.id, {
-        title,
-        notes,
-        category,
-        tags,
-        icon,
-        dueDate: dueDate ? new Date(dueDate).toISOString() : null,
-      });
+      onCommit(node.id, patch);
+      pendingPatchRef.current = null;
     }, COMMIT_DEBOUNCE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, notes, category, tags, icon, dueDate]);
+
+  // Flushes an edit still sitting in the debounce window when the panel unmounts —
+  // closing it or picking a different node (which remounts via key={node.id}) within
+  // COMMIT_DEBOUNCE_MS of the last keystroke used to silently drop it. []-deps so this
+  // only fires on true unmount, not on every keystroke's cleanup; onCommit/byId being
+  // whatever they were at mount is fine here since nothing else mutates this node's
+  // editable fields while its own panel is open (no concurrent-editing in this app).
+  useEffect(() => {
+    return () => {
+      if (pendingPatchRef.current) onCommit(node.id, pendingPatchRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="animate-panel-slide-in fixed right-0 top-0 h-full w-96 overflow-y-auto border-l border-border bg-surface p-5">
