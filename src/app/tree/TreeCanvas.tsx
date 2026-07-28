@@ -21,7 +21,7 @@ import {
   Undo2,
   Redo2,
   LayoutGrid,
-  ArrowLeft,
+  DoorOpen,
   AlertTriangle,
   Copy,
   Trash2,
@@ -492,6 +492,15 @@ export default function TreeCanvas({
     <div className="h-full w-full bg-surface" onDoubleClick={onPaneDoubleClick}>
       <div className="absolute inset-x-4 top-4 z-10 flex items-center">
         <div className="flex items-center gap-1 rounded-md border border-border bg-surface-raised p-1">
+          {tabId && (
+            <>
+              <Button variant="ghost" size="sm" onClick={onExitTab} title="Back to main graph">
+                <DoorOpen size={15} />
+                Exit tab
+              </Button>
+              <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+            </>
+          )}
           <Button variant="primary" size="sm" onClick={addNode}>
             <Plus size={15} />
             Add node
@@ -516,15 +525,6 @@ export default function TreeCanvas({
             <LayoutGrid size={15} />
             Auto arrange
           </Button>
-          {tabId && (
-            <>
-              <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-              <Button variant="ghost" size="sm" onClick={onExitTab} title="Back to main graph">
-                <ArrowLeft size={15} />
-                Exit tab
-              </Button>
-            </>
-          )}
         </div>
       </div>
 
