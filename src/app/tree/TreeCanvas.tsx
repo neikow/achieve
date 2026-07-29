@@ -863,6 +863,12 @@ export default function TreeCanvas({
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        // React Flow's own double-click-to-zoom is on by default and swallows the native
+        // dblclick before our onDoubleClick handler (below, on the wrapper div) ever sees
+        // it — that's the "double-click to add a node" affordance the empty state and
+        // shortcuts sheet both advertise. We already have dedicated zoom controls, so turn
+        // the built-in one off rather than fight over the same gesture.
+        zoomOnDoubleClick={false}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
