@@ -2,8 +2,6 @@ services:
   app:
     image: ghcr.io/neikow/achieve:latest
     build: .
-    ports:
-      - "3000:3000"
     environment:
       DATABASE_URL: "file:/data/achieve.db"
       SMTP_HOST: ${SMTP_HOST}
@@ -14,7 +12,14 @@ services:
       JWT_SECRET: ${JWT_SECRET}
     volumes:
       - achieve-data:/data
+    networks:
+      - default
+      - nginx
     restart: unless-stopped
+
+networks:
+  nginx:
+    external: true
 
 volumes:
   achieve-data:
